@@ -1,0 +1,82 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/schibsted-grotesk';
+
+/*
+ * CampusPrint theme. Names follow the shadcn/ui convention so its components pick it up.
+ * One accent only: printer's magenta, on navy ink and the pale blue of carbon-copy paper.
+ */
+:root {
+  --background: #e6eef8;
+  --foreground: #14213f;
+  --card: #ffffff;
+  --card-foreground: #14213f;
+  --popover: #ffffff;
+  --popover-foreground: #14213f;
+  --primary: #bd1259;
+  --primary-foreground: #ffffff;
+  --secondary: #d3e0f0;
+  --secondary-foreground: #14213f;
+  --muted: #d3e0f0;
+  --muted-foreground: #475676;
+  --accent: #d3e0f0;
+  --accent-foreground: #14213f;
+  --destructive: #a3230f;
+  --border: #bccbe0;
+  --input: #8496b5;
+  --ring: #bd1259;
+  --radius: 0.75rem;
+}
+
+@theme inline {
+  --font-sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --animate-feed: feed 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes feed {
+    from {
+      transform: translateY(-100%);
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}
+
+/* Torn lower edge of a pickup slip. */
+@utility slip-edge {
+  --tooth: 12px;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) + 1px) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom /
+      calc(var(--tooth) * 2) var(--tooth) repeat-x;
+}

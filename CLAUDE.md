@@ -1,0 +1,34 @@
+# CLAUDE.md — CampusPrint
+
+The full product spec is **README.md**. Read it before every phase and treat it as the source of truth.
+
+## Working rules
+- Build one phase at a time (README §17). Start with Phase 0. Stop at the end of each phase and report (README §18).
+- Don't move to the next phase until `npm test` passes and the phase's "Done when" is met.
+- Ask before adding features from "Out of scope" / "Future work".
+- Record any decision that departs from or fills a gap in the spec in `docs/decisions.md`.
+
+## Design and UI work
+- This is a demo for the college, so it must look polished (README §5.0).
+- Use the `frontend-design` skill for any UI work if it's installed.
+- Use shadcn/ui components (via the shadcn MCP if connected) and customise the theme.
+- After building a screen, open it with the Playwright MCP, take screenshots at 375 px and 1280 px wide, and fix anything that looks off before reporting the phase done.
+- Use Context7 (if connected) to check current docs for React, Vite, Tailwind, Prisma, pdf.js and pdf-lib instead of guessing APIs.
+
+## Non-negotiables
+- A job enters the queue **only** after the server verifies payment, exactly once (transaction + unique constraints + idempotent webhook).
+- Queue order = PostgreSQL sequence `queue_seq`, assigned inside the finalization transaction.
+- Money in integer paise. Prices, roles, timestamps and payment results from the client are never trusted.
+- Every API route checks auth, role and ownership on the server.
+- PDFs are private (never in a public folder); tokens are random, never derived from roll number or IDs.
+- No secrets or real student files in git.
+
+## Commands (keep this section updated as the project grows)
+- `cp .env.example .env` — first time only; then replace the two placeholder secrets
+- `docker compose up -d` — start Postgres (dev + test)
+- `npm install` — install all workspaces
+- `npm run dev` — run client + server
+- `npm run db:migrate` / `npm run db:seed` — database setup (from Phase 1)
+- `npm test` — run all tests
+- `npm run lint` / `npm run format` — ESLint + Prettier
+- `npm run typecheck` / `npm run build` — type checks; production client build
