@@ -94,3 +94,10 @@ The student asked for the shop-staff side now, as a separate website, in sync wi
 - **Operator controls:** refill, open/close each printer, open/close the shop, demo speed. Handing prints over at the counter stays a real-world step for now; students still tap "Collected".
 - **Printer choice shows "Free now / free in N min" and a "Ready by" clock time** for each printer. A closed printer can't be chosen.
 - **Docker for the demo:** `docker compose --profile app up -d --build` builds the API, the two nginx sites and their own database (separate from the dev one, so two virtual-printer loops never share a database). Cookies are not HTTPS-only there (`COOKIE_SECURE=false`) because it runs over plain http on the local network; a public deploy must use HTTPS.
+
+## Hosting the demo from the laptop
+
+- **Free hosting = this laptop + Cloudflare quick tunnels**, chosen by the user for showing friends and a teacher. Vercel can't run the always-on printer worker or keep uploaded PDFs; Railway's free credit isn't enough to promise it stays up. `npm run share` starts Docker, the app and two `cloudflared` containers (profile `share`) and prints a public https link for each site. Quick-tunnel links change whenever the link containers start over, and Cloudflare offers no uptime promise for them.
+- **The college Wi-Fi blocks tunnels** (TLS resets to Cloudflare's tunnel service, ngrok, pinggy and Tailscale). There the script prints the same-Wi-Fi links (`http://<laptop IP>:8080` / `:8081`) and says to use another network for public links.
+- **Each visitor keeps their own login-attempt limit:** nginx takes the visitor's address from Cloudflare's `CF-Connecting-IP` (trusted only from Docker's networks) and passes it to the API, so everyone coming through the tunnel doesn't share one limit.
+- Cookies stay `COOKIE_SECURE=false` because the same containers also serve plain http on the local network. The public link is still HTTPS end to end between visitor and Cloudflare. A real deploy (Phase 7) uses HTTPS-only cookies.

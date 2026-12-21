@@ -33,6 +33,7 @@ The full product spec is **README.md**. Read it before every phase and treat it 
 - `npm run db:reset` — wipe the dev database and re-seed
 - Demo logins: `22cs001@xyzcollege.edu.in` … `22ce020@xyzcollege.edu.in`, password `student123`; 10 roll numbers are left for live sign-up (see the seed output). Operators: `operator1@xyzcollege.edu.in` / `operator2@…`, password `operator123`
 - `docker compose --profile app up -d --build` — the whole app in Docker: students on port 8080, operators on 8081 (own database); `docker compose --profile app down` to stop
+- `npm run share` — host the demo from this laptop: starts Docker, the app and two free Cloudflare links, and prints the links (also saved to `share-links.txt`). Links are new after each restart. On networks that block tunnels (this college Wi-Fi) it prints only the same-Wi-Fi links. `npm run share:stop` takes it down
 - `npm run samples -w server` — rebuild the fake test PDFs: 5 to print in `test-pdfs/` (1–48 pages, one landscape) and `test-pdfs/should-fail/` (one per upload error)
 - `npm test` — run all tests
 - `npm run lint` / `npm run format` — ESLint + Prettier

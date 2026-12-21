@@ -17,3 +17,6 @@ storage/
 .claude/settings.local.json
 .claude/launch.json
 .DS_Store
+
+# Public demo links (they change; printed by npm run share)
+share-links.txt

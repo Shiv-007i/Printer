@@ -77,6 +77,22 @@ services:
     depends_on: [api]
     restart: unless-stopped
 
+  # Free public https links for the demo (Cloudflare quick tunnels, no account needed).
+  # `npm run share` starts them with the app and prints the links. Each new start gives new links.
+  student-link:
+    profiles: [share]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://student-web:80
+    depends_on: [student-web]
+    restart: unless-stopped
+
+  operator-link:
+    profiles: [share]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://operator-web:80
+    depends_on: [operator-web]
+    restart: unless-stopped
+
 volumes:
   db-data:
   app-db-data:

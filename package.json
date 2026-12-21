@@ -21,7 +21,9 @@
     "db:migrate": "npm run db:migrate -w server",
     "db:deploy": "npm run db:deploy -w server",
     "db:seed": "npm run db:seed -w server",
-    "db:reset": "npm run db:reset -w server"
+    "db:reset": "npm run db:reset -w server",
+    "share": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/share.ps1",
+    "share:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/share.ps1 -Stop"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
