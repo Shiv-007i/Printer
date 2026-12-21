@@ -55,6 +55,12 @@ export async function seedBasics() {
         rollNumber: '22CS002',
         passwordHash,
       },
+      {
+        name: 'Ramesh Kumar',
+        email: 'operator1@xyzcollege.edu.in',
+        role: 'OPERATOR',
+        passwordHash,
+      },
     ],
   });
   await prisma.printer.createMany({ data: [...SHOP_PRINTERS] });

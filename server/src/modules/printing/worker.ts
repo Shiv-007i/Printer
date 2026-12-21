@@ -1,9 +1,12 @@
+import { PRINTER_RESCUE_SECONDS } from '@campusprint/shared';
 import { prisma } from '../../lib/prisma.js';
+import { moveWorkOff } from './rescue.js';
 
 /**
- * The virtual printers. Every tick each printer does one thing: finish a paper reload, pick up
- * the next job it may print, or print the sheets that fit in the time that passed. Jobs only
- * reach this loop after "Confirm order" has put them in the queue, exactly once.
+ * The virtual printers. Every tick each printer does one thing: finish a refill, pick up the next
+ * job it may print, or print the sheets that fit in the time that passed. An empty tray stops the
+ * printer until the operator refills it; if that takes too long, its work moves to the other
+ * printers. Jobs only reach this loop after "Confirm order" has put them in the queue, once.
  */
 
 const TICK_MS = 250;
@@ -21,21 +24,39 @@ export async function tick(elapsedMs: number, now = new Date()) {
   });
 
   for (const printer of printers) {
-    if (printer.isPaused) continue;
-
     // 1. Paper being loaded: wait, then fill the tray.
     if (printer.reloadingUntil) {
       if (now < printer.reloadingUntil) continue;
       await prisma.printer.update({
         where: { id: printer.id },
-        data: { reloadingUntil: null, paperRemainingSheets: printer.paperCapacitySheets },
+        data: {
+          reloadingUntil: null,
+          paperOutAt: null,
+          paperRemainingSheets: printer.paperCapacitySheets,
+        },
       });
       printer.paperRemainingSheets = printer.paperCapacitySheets;
       printer.reloadingUntil = null;
+      printer.paperOutAt = null;
       carry.set(printer.id, 0);
     }
 
-    // 2. Free: take the earliest job it's allowed to print.
+    // Closed by the operator (a refill above still finishes).
+    if (printer.isPaused) continue;
+
+    // 2. Empty tray: wait for the operator. Waited too long? Give the work to the other printers.
+    if (printer.paperRemainingSheets === 0) {
+      const since = printer.paperOutAt ?? now;
+      if (!printer.paperOutAt) {
+        await prisma.printer.update({ where: { id: printer.id }, data: { paperOutAt: now } });
+      } else if (now.getTime() - since.getTime() >= (PRINTER_RESCUE_SECONDS * 1000) / speed) {
+        await prisma.$transaction((tx) => moveWorkOff(tx, printer.id, 'OUT_OF_PAPER'));
+      }
+      carry.set(printer.id, 0);
+      continue;
+    }
+
+    // 3. Free: take the earliest job it's allowed to print.
     let job = await prisma.printJob.findFirst({
       where: { printerId: printer.id, status: 'PRINTING' },
     });
@@ -44,12 +65,6 @@ export async function tick(elapsedMs: number, now = new Date()) {
       job = await takeNextJob(printer.id, now);
       if (!job) continue;
       carry.set(printer.id, 0);
-    }
-
-    // 3. Out of paper: stop for a reload before printing more.
-    if (printer.paperRemainingSheets === 0) {
-      await startReload(printer.id, printer.paperReloadSeconds, speed, now, job.id);
-      continue;
     }
 
     // 4. Print what fits in the time that passed.
@@ -82,30 +97,20 @@ export async function tick(elapsedMs: number, now = new Date()) {
         : []),
     ]);
     if (done) carry.set(printer.id, 0);
-    // The tray ran dry part-way through: reload straight away.
-    if (!done && paperLeft === 0) {
-      await startReload(printer.id, printer.paperReloadSeconds, speed, now, job.id);
+    // The tray ran dry: the printer stops until the operator refills it.
+    if (paperLeft === 0) {
+      await prisma.$transaction([
+        prisma.printer.update({ where: { id: printer.id }, data: { paperOutAt: now } }),
+        prisma.auditEvent.create({
+          data: {
+            type: 'PAPER_OUT',
+            meta: { printerId: printer.id },
+            ...(done ? {} : { jobId: job.id }),
+          },
+        }),
+      ]);
     }
   }
-}
-
-async function startReload(
-  printerId: string,
-  seconds: number,
-  speed: number,
-  now: Date,
-  jobId: string,
-) {
-  await prisma.$transaction([
-    prisma.printer.update({
-      where: { id: printerId },
-      data: { reloadingUntil: new Date(now.getTime() + (seconds * 1000) / speed) },
-    }),
-    prisma.auditEvent.create({
-      data: { jobId, type: 'PAPER_RELOAD', meta: { printerId, seconds } },
-    }),
-  ]);
-  carry.set(printerId, 0);
 }
 
 /**

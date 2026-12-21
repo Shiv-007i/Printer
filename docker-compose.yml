@@ -29,5 +29,55 @@ services:
       timeout: 3s
       retries: 20
 
+  # ---- The whole app, for the demo: `docker compose --profile app up -d --build` ----
+  # Students open http://<this laptop's IP>:8080, operators http://<this laptop's IP>:8081.
+  # It has its own database, separate from the dev one, so it never clashes with `npm run dev`.
+  app-db:
+    profiles: [app]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: campusprint
+      POSTGRES_PASSWORD: campusprint
+      POSTGRES_DB: campusprint
+    volumes: ['app-db-data:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U campusprint -d campusprint']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    profiles: [app]
+    build: { context: ., target: api }
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://campusprint:campusprint@app-db:5432/campusprint
+      APP_BASE_URL: http://localhost:8080
+      API_BASE_URL: http://api:5000
+      UPLOAD_DIR: /data/storage
+      # Plain http on the local network, so cookies can't be HTTPS-only. Use HTTPS when deployed.
+      COOKIE_SECURE: 'false'
+    volumes: ['app-storage:/data/storage']
+    depends_on:
+      app-db: { condition: service_healthy }
+    restart: unless-stopped
+
+  student-web:
+    profiles: [app]
+    build: { context: ., target: student-web }
+    ports: ['8080:80']
+    depends_on: [api]
+    restart: unless-stopped
+
+  operator-web:
+    profiles: [app]
+    build: { context: ., target: operator-web }
+    ports: ['8081:80']
+    depends_on: [api]
+    restart: unless-stopped
+
 volumes:
   db-data:
+  app-db-data:
+  app-storage:

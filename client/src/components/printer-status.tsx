@@ -75,12 +75,14 @@ function PrinterRow({ printer: p, shopOpen }: { printer: Printer; shopOpen: bool
   const state = !shopOpen
     ? { icon: CircleX, label: 'Closed', busy: false }
     : p.isPaused
-      ? { icon: CirclePause, label: 'Paused', busy: false }
+      ? { icon: CirclePause, label: 'Closed', busy: false }
       : p.reloadSecondsLeft !== null
         ? { icon: Timer, label: `Loading paper · ${p.reloadSecondsLeft} s`, busy: false }
-        : p.isPrinting
-          ? { icon: LoaderCircle, label: 'Printing', busy: true }
-          : { icon: CircleCheck, label: 'Ready', busy: false };
+        : p.paperRemainingSheets === 0
+          ? { icon: CircleX, label: 'Out of paper', busy: false }
+          : p.isPrinting
+            ? { icon: LoaderCircle, label: 'Printing', busy: true }
+            : { icon: CircleCheck, label: 'Ready', busy: false };
   const paperPercent = Math.round((p.paperRemainingSheets / p.paperCapacitySheets) * 100);
   const paperLow = paperPercent <= 15;
 

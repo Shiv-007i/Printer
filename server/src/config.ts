@@ -12,6 +12,11 @@ const envSchema = z
 
     DATABASE_URL: z.string().min(1),
     SESSION_SECRET: z.string().min(16),
+    /** Secure cookies need HTTPS. Set false to run the production build over plain http on a LAN. */
+    COOKIE_SECURE: z
+      .enum(['true', 'false'])
+      .transform((v) => v === 'true')
+      .optional(),
 
     UPLOAD_DIR: z.string().min(1).default('./storage'),
     MAX_UPLOAD_MB: positiveInt.default(25),

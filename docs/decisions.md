@@ -82,3 +82,15 @@ The student asked to see the whole flow working end to end, so ordering and prin
 - **The virtual printers run in the API process** (`server/src/modules/printing/worker.ts`, every 250 ms), started from `index.ts` and not `createApp`, so tests drive them by calling `tick()` directly.
 - **Live updates use polling for now** (the job page every second while queued or printing), instead of SSE. It's simpler and fast enough for the demo.
 - **The pickup token is 6 random characters** (`K7P-3QX`) from an alphabet without look-alike characters, made with `crypto.randomInt`.
+
+## The operator site (2026-12-21)
+
+The student asked for the shop-staff side now, as a separate website, in sync with the student site. Agreed in an interview:
+
+- **Two separate sites, one API and one database.** The student site and the operator site are separate apps with their own links (dev: `localhost:5173` and `localhost:5174`; Docker: ports 8080 and 8081). Both call the same API, so the printers and queue are the same on both. Each nginx passes through only its own API (`/api/operator/*` for operators, the rest for students).
+- **Separate sign-ins.** The operator API is mounted at `/api/operator` with its own session cookie (`cp.op`, path `/api/operator`). A student can't sign in on the operator site and an operator can't sign in on the student site (403 `WRONG_SITE`). Two fake operator accounts are seeded (`operator1@…`, `operator2@…`, password `operator123`).
+- **Paper is refilled by the operator, not automatically.** At 0 sheets a printer stops and waits. The operator taps Refill, which takes 8 s. Paper is "low" at a quarter of the tray; the operator board warns, and flashes a banner when a printer is empty.
+- **Rescue: a stuck printer hands its work on.** If a printer stays out of paper for 30 s (at demo speed 1) or the operator closes it, its current job goes back to the queue (keeping its place at the front and the sheets already printed) and orders waiting for it may go to any printer. The next free printer finishes the job. The student is told why, and where each part was printed; the operator board shows "15 on Printer 3 + 3 on Printer 2" so the counter can put the order together.
+- **Operator controls:** refill, open/close each printer, open/close the shop, demo speed. Handing prints over at the counter stays a real-world step for now; students still tap "Collected".
+- **Printer choice shows "Free now / free in N min" and a "Ready by" clock time** for each printer. A closed printer can't be chosen.
+- **Docker for the demo:** `docker compose --profile app up -d --build` builds the API, the two nginx sites and their own database (separate from the dev one, so two virtual-printer loops never share a database). Cookies are not HTTPS-only there (`COOKIE_SECURE=false`) because it runs over plain http on the local network; a public deploy must use HTTPS.

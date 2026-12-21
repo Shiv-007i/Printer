@@ -1,10 +1,15 @@
 import express from 'express';
 import { config } from './config.js';
 import { errorHandler, notFound } from './middleware/errors.js';
-import { sessionMiddleware } from './middleware/session.js';
+import {
+  OPERATOR_API,
+  operatorSessionMiddleware,
+  sessionMiddleware,
+} from './middleware/session.js';
 import { authRouter } from './modules/auth/routes.js';
 import { healthRouter } from './modules/health/routes.js';
 import { jobsRouter } from './modules/jobs/routes.js';
+import { operatorRouter } from './modules/operator/routes.js';
 import { quotesRouter } from './modules/orders/routes.js';
 import { pricingRouter } from './modules/pricing/routes.js';
 import { shopRouter } from './modules/shop/routes.js';
@@ -19,6 +24,8 @@ export function createApp() {
 
   // Later: the payment webhook needs the raw body, so mount it above express.json().
   app.use(express.json({ limit: '100kb' }));
+  // The operator site: its own session cookie, mounted before the student one so they never mix.
+  app.use(OPERATOR_API, operatorSessionMiddleware, operatorRouter);
   app.use(sessionMiddleware);
 
   app.use('/api/health', healthRouter);

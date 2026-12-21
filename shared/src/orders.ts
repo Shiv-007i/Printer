@@ -37,7 +37,12 @@ export const printerOptionSchema = z.object({
   etaSeconds: z.number().int(),
   /** Jobs this choice would wait behind. */
   jobsAhead: z.number().int(),
+  /** Seconds until this printer finishes the work it already has (0 = free now). Null for "any". */
+  freeInSeconds: z.number().int().nullable(),
+  /** Closed by the operator: can't be chosen. */
   isPaused: z.boolean(),
+  /** Tray empty, waiting for the operator. */
+  isOutOfPaper: z.boolean(),
 });
 export type PrinterOption = z.infer<typeof printerOptionSchema>;
 
@@ -79,6 +84,9 @@ export const jobStatusSchema = z.enum([
 ]);
 export type JobStatus = z.infer<typeof jobStatusSchema>;
 
+/** Sheets of one order that came out of one printer (an order moved part-way has two). */
+export const sheetPartSchema = z.object({ printer: printerRefSchema, sheets: z.number().int() });
+
 export const jobSchema = z.object({
   id: z.string(),
   reference: z.string(),
@@ -90,8 +98,16 @@ export const jobSchema = z.object({
   requestedPrinter: printerRefSchema.nullable(),
   /** The printer printing (or that printed) it; null while queued. */
   printer: printerRefSchema.nullable(),
-  /** While printing: the printer has stopped to have paper loaded. */
+  /** While printing: the operator is loading paper, back in this many seconds. */
   reloadSecondsLeft: z.number().nullable(),
+  /** While printing: the tray is empty and the operator hasn't refilled it yet. */
+  paperOut: z.object({ moveInSeconds: z.number().int() }).nullable(),
+  /** The last time the order was moved off a printer, and why. */
+  moved: z
+    .object({ from: printerRefSchema, reason: z.enum(['OUT_OF_PAPER', 'PRINTER_CLOSED']) })
+    .nullable(),
+  /** Where the printed sheets are; more than one printer if it moved part-way. */
+  parts: z.array(sheetPartSchema),
   totalSheets: z.number().int(),
   sheetsPrinted: z.number().int(),
   /** Estimated seconds until ready, at the current demo speed; null once ready. */
@@ -122,3 +138,10 @@ export const demoSpeedSchema = z.object({
     DEMO_SPEEDS.map((s) => z.literal(s)) as [z.ZodLiteral<1>, z.ZodLiteral<5>, z.ZodLiteral<20>],
   ),
 });
+
+/** A printer out of paper this long (at demo speed 1) hands its work to the other printers. */
+export const PRINTER_RESCUE_SECONDS = 30;
+
+/** Paper is low at a quarter of the tray or less: the operator site starts warning. */
+export const isLowPaper = (remaining: number, capacity: number) =>
+  remaining <= Math.ceil(capacity / 4);

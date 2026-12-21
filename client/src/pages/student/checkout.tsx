@@ -1,6 +1,6 @@
 import { formatRupees, type Job, type PrinterOption } from '@campusprint/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CircleCheckBig, FileText, Gauge, Printer, Zap } from 'lucide-react';
+import { ArrowLeft, CircleCheckBig, Clock, FileText, Gauge, Printer, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { confirmQuote, getQuote } from '@/api/orders';
@@ -15,7 +15,9 @@ import {
 } from '@/components/ui/dialog';
 import { useAuth } from '@/hooks/use-auth';
 import { useBasket } from '@/lib/basket';
-import { formatWait, plural } from '@/lib/format';
+import { formatTime, formatWait, plural } from '@/lib/format';
+
+const clock = (seconds: number) => formatTime(new Date(Date.now() + seconds * 1000).toISOString());
 import { cn } from '@/lib/utils';
 
 /** Review: the server's price for the basket, a choice of printer, and Confirm order. */
@@ -154,11 +156,11 @@ export function CheckoutPage() {
                   )}
                   {selected && (
                     <div className="mt-2 flex justify-between border-t pt-3 text-foreground">
-                      <dt>Ready in</dt>
+                      <dt>Ready by</dt>
                       <dd className="font-semibold">
                         {selected.etaSeconds < 0
-                          ? 'when the printer is back'
-                          : formatWait(selected.etaSeconds)}
+                          ? 'when a printer is free'
+                          : clock(selected.etaSeconds)}
                       </dd>
                     </div>
                   )}
@@ -205,7 +207,7 @@ function PrinterChoice({
   return (
     <label
       className={cn(
-        'relative flex cursor-pointer gap-3 rounded-xl border-2 bg-card p-4 transition-colors has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50',
+        'relative flex cursor-pointer gap-3 rounded-xl border-2 bg-card p-4 transition-colors has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60',
         checked ? 'border-primary' : 'border-transparent hover:border-input',
         any && 'sm:col-span-2',
       )}
@@ -216,6 +218,7 @@ function PrinterChoice({
         value={o.choice}
         checked={checked}
         onChange={onChange}
+        disabled={o.isPaused}
         className="sr-only"
       />
       <span
@@ -249,22 +252,48 @@ function PrinterChoice({
             ? 'Goes to whichever printer can start it soonest.'
             : `${o.printer!.model} · ${o.bwPpm} pages/min`}
         </span>
-        <span className="mt-2 flex items-center gap-1.5 text-sm">
-          <Gauge className="size-4 text-muted-foreground" aria-hidden />
-          {o.isPaused || o.etaSeconds < 0 ? (
-            <span className="font-medium text-destructive">Paused right now</span>
-          ) : (
-            <span>
-              Ready in <span className="font-semibold">{formatWait(o.etaSeconds)}</span>
-              {o.jobsAhead > 0 && (
-                <span className="text-muted-foreground">
-                  {' '}
-                  · {plural(o.jobsAhead, 'job', 'jobs')} ahead
+        {o.isPaused ? (
+          <span className="mt-2 block text-sm font-semibold text-destructive">
+            Closed by the shop right now
+          </span>
+        ) : (
+          <span className="mt-2 grid gap-1 text-sm">
+            {o.freeInSeconds !== null && (
+              <span className="flex items-center gap-1.5">
+                <Clock className="size-4 text-muted-foreground" aria-hidden />
+                {o.isOutOfPaper ? (
+                  <span className="font-medium text-destructive">
+                    Out of paper: the shop is refilling it
+                  </span>
+                ) : o.freeInSeconds === 0 ? (
+                  <span className="font-medium">Free now</span>
+                ) : (
+                  <span>
+                    Busy · free in{' '}
+                    <span className="font-semibold">{formatWait(o.freeInSeconds)}</span>
+                    {o.jobsAhead > 0 && (
+                      <span className="text-muted-foreground">
+                        {' '}
+                        · {plural(o.jobsAhead, 'job', 'jobs')} ahead
+                      </span>
+                    )}
+                  </span>
+                )}
+              </span>
+            )}
+            <span className="flex items-center gap-1.5">
+              <Gauge className="size-4 text-muted-foreground" aria-hidden />
+              {o.etaSeconds < 0 ? (
+                <span className="text-muted-foreground">No estimate right now</span>
+              ) : (
+                <span>
+                  Ready by <span className="font-semibold">{clock(o.etaSeconds)}</span>
+                  <span className="text-muted-foreground"> ({formatWait(o.etaSeconds)})</span>
                 </span>
               )}
             </span>
-          )}
-        </span>
+          </span>
+        )}
       </span>
     </label>
   );

@@ -13,7 +13,7 @@ datasource db {
 
 enum Role {
   STUDENT
-  OPERATOR // reserved for the shop-staff side, added after the demo
+  OPERATOR // shop staff, who sign in on the separate operator site
 }
 
 enum UploadStatus {
@@ -95,10 +95,13 @@ model Printer {
   paperCapacitySheets     Int        @map("paper_capacity_sheets")
   /// Sheets left in the tray right now; the virtual printer counts this down.
   paperRemainingSheets    Int        @map("paper_remaining_sheets")
-  /// Pause while the tray is refilled.
+  /// How long a refill takes once the operator starts it.
   paperReloadSeconds      Int        @map("paper_reload_seconds")
-  /// Set while the tray is being refilled; the printer resumes at this time.
+  /// Set while the operator refills the tray; the printer resumes at this time.
   reloadingUntil          DateTime?  @map("reloading_until")
+  /// When the tray ran empty. Cleared by a refill; after a while its job moves to another printer.
+  paperOutAt              DateTime?  @map("paper_out_at")
+  /// Closed by the operator: takes no jobs.
   isPaused                Boolean    @default(false) @map("is_paused")
   jobs                    PrintJob[] @relation("AssignedPrinter")
   requestedJobs           PrintJob[] @relation("RequestedPrinter")

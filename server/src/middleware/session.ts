@@ -14,18 +14,29 @@ export const sessionPool = new pg.Pool({ connectionString: config.DATABASE_URL, 
 const PgStore = connectPgSimple(session);
 
 export const SESSION_COOKIE = 'cp.sid';
+/**
+ * The operator site has its own cookie, scoped to its API, so a student and an operator can be
+ * signed in on the same computer and one sign-in never carries over to the other site.
+ */
+export const OPERATOR_COOKIE = 'cp.op';
+export const OPERATOR_API = '/api/operator';
 
-export const sessionMiddleware = session({
-  name: SESSION_COOKIE,
-  store: new PgStore({ pool: sessionPool, tableName: 'session', createTableIfMissing: false }),
-  secret: config.SESSION_SECRET,
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    httpOnly: true,
-    // Lax keeps the cookie off cross-site POSTs, which covers CSRF for this JSON API.
-    sameSite: 'lax',
-    secure: config.NODE_ENV === 'production',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  },
-});
+const makeSession = (name: string, path: string) =>
+  session({
+    name,
+    store: new PgStore({ pool: sessionPool, tableName: 'session', createTableIfMissing: false }),
+    secret: config.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      // Lax keeps the cookie off cross-site POSTs, which covers CSRF for this JSON API.
+      sameSite: 'lax',
+      secure: config.COOKIE_SECURE ?? config.NODE_ENV === 'production',
+      path,
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    },
+  });
+
+export const sessionMiddleware = makeSession(SESSION_COOKIE, '/');
+export const operatorSessionMiddleware = makeSession(OPERATOR_COOKIE, OPERATOR_API);

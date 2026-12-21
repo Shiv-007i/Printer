@@ -55,6 +55,14 @@
   --radius-xl: calc(var(--radius) + 4px);
 
   --animate-feed: feed 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  /* Operator site: a printer out of paper. */
+  --animate-alarm: alarm 1.2s ease-in-out infinite;
+
+  @keyframes alarm {
+    50% {
+      background-color: #6f1404;
+    }
+  }
 
   @keyframes feed {
     from {

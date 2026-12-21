@@ -25,7 +25,11 @@ function slipLine(job: Job) {
     case 'QUEUED':
       return job.queuePosition ? `${ordinal(job.queuePosition)} in line` : 'In the queue';
     case 'PRINTING':
-      return job.reloadSecondsLeft ? 'Paused: loading paper' : 'Printing now';
+      return job.reloadSecondsLeft
+        ? 'Paused: loading paper'
+        : job.paperOut
+          ? 'Paused: out of paper'
+          : 'Printing now';
     case 'READY':
       return 'Ready to collect';
     case 'COLLECTED':
@@ -108,10 +112,10 @@ export function JobPage() {
                   <div className="rounded-xl border-2 border-primary bg-card p-5 sm:p-6">
                     <p className="flex items-center gap-2 text-lg font-bold">
                       <PackageCheck className="size-6 text-primary" aria-hidden />
-                      Your print is ready at {job.printer?.name}
+                      Your print is ready at the counter
                     </p>
                     <p className="mt-1 text-muted-foreground">
-                      Pick it up at the counter, then mark it collected.
+                      Show your token {job.pickupToken} at the counter, then mark it collected.
                     </p>
                     <Button
                       className="mt-4 h-12 w-full text-base sm:w-auto sm:px-8"
@@ -159,28 +163,48 @@ export function JobPage() {
 /** What's happening right now: waiting, printing, out of paper, done. */
 function LivePanel({ job }: { job: Job }) {
   const percent = Math.round((job.sheetsPrinted / job.totalSheets) * 100);
-  const reloading = job.reloadSecondsLeft !== null;
+  const reloading = job.reloadSecondsLeft !== null || job.paperOut !== null;
   const where = job.printer ?? job.requestedPrinter;
 
   let headline: string;
   let detail: string;
+  const movedNote = job.moved
+    ? `${job.moved.from.name} ${job.moved.reason === 'OUT_OF_PAPER' ? 'ran out of paper' : 'was closed'}, so your print moved to another printer. `
+    : '';
   if (job.status === 'QUEUED') {
     headline =
       job.queuePosition === 1
         ? 'Next in line'
         : `Waiting · ${ordinal(job.queuePosition ?? 1)} in line`;
-    detail = job.requestedPrinter
-      ? `Waiting for ${job.requestedPrinter.name}, the printer you chose.`
-      : 'It will go to the first printer that comes free.';
+    detail =
+      movedNote +
+      (job.requestedPrinter
+        ? `Waiting for ${job.requestedPrinter.name}, the printer you chose.`
+        : 'It will go to the first printer that comes free.');
+  } else if (job.status === 'PRINTING' && job.paperOut) {
+    headline = 'Out of paper: waiting for the shop';
+    detail =
+      job.paperOut.moveInSeconds > 0
+        ? `${job.printer?.name} ran out of paper and the shop has been alerted. If it isn't refilled in ${job.paperOut.moveInSeconds} s, your print moves to another printer.`
+        : `${job.printer?.name} ran out of paper. Moving your print to another printer…`;
   } else if (job.status === 'PRINTING' && reloading) {
-    headline = 'Out of paper: loading more';
-    detail = `${job.printer?.name} ran out of paper and stopped. It starts again in ${job.reloadSecondsLeft} s.`;
+    headline = 'The shop is loading paper';
+    detail = `${job.printer?.name} starts again in ${job.reloadSecondsLeft} s.`;
   } else if (job.status === 'PRINTING') {
     headline = `Printing sheet ${Math.min(job.sheetsPrinted + 1, job.totalSheets)} of ${job.totalSheets}`;
-    detail = `On ${job.printer?.name}, ${job.printer?.model}.`;
+    detail = movedNote + `On ${job.printer?.name}, ${job.printer?.model}.`;
   } else if (job.status === 'READY') {
     headline = 'All printed';
-    detail = `${plural(job.totalSheets, 'sheet', 'sheets')} printed on ${job.printer?.name}${job.readyAt ? ` at ${formatTime(job.readyAt)}` : ''}.`;
+    detail =
+      job.parts.length > 1
+        ? `Printed on ${job.parts
+            .map((p) => `${p.printer.name} (${plural(p.sheets, 'sheet', 'sheets')})`)
+            .reduce(
+              (text, part, i, all) =>
+                text + (i === 0 ? '' : i === all.length - 1 ? ' and ' : ', ') + part,
+              '',
+            )}. The shop puts it together for you.`
+        : `${plural(job.totalSheets, 'sheet', 'sheets')} printed on ${job.printer?.name}${job.readyAt ? ` at ${formatTime(job.readyAt)}` : ''}.`;
   } else {
     headline = 'Collected';
     detail = job.collectedAt
@@ -254,7 +278,7 @@ function LivePanel({ job }: { job: Job }) {
         )}
       </div>
 
-      {where && (
+      {where && job.parts.length <= 1 && (
         <p className="mt-4 border-t pt-4 text-sm text-muted-foreground">
           {job.requestedPrinter ? 'You chose' : 'Printer'}:{' '}
           <span className="font-medium text-foreground">{where.name}</span> · {where.model}

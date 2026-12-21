@@ -27,11 +27,12 @@ The full product spec is **README.md**. Read it before every phase and treat it 
 - `cp .env.example .env` — first time only; then replace the two placeholder secrets
 - `docker compose up -d` — start Postgres (dev + test)
 - `npm install` — install all workspaces
-- `npm run dev` — run client + server
+- `npm run dev` — run the API, the student site (localhost:5173) and the operator site (localhost:5174)
 - `npm run db:deploy` then `npm run db:seed` — apply migrations and load the 80 demo students (safe to re-run)
 - `npm run db:migrate` — only when creating a new migration (`prisma migrate dev`)
 - `npm run db:reset` — wipe the dev database and re-seed
-- Demo logins: `22cs001@xyzcollege.edu.in` … `22ce020@xyzcollege.edu.in`, password `student123`; 10 roll numbers are left for live sign-up (see the seed output)
+- Demo logins: `22cs001@xyzcollege.edu.in` … `22ce020@xyzcollege.edu.in`, password `student123`; 10 roll numbers are left for live sign-up (see the seed output). Operators: `operator1@xyzcollege.edu.in` / `operator2@…`, password `operator123`
+- `docker compose --profile app up -d --build` — the whole app in Docker: students on port 8080, operators on 8081 (own database); `docker compose --profile app down` to stop
 - `npm run samples -w server` — rebuild the fake test PDFs: 5 to print in `test-pdfs/` (1–48 pages, one landscape) and `test-pdfs/should-fail/` (one per upload error)
 - `npm test` — run all tests
 - `npm run lint` / `npm run format` — ESLint + Prettier

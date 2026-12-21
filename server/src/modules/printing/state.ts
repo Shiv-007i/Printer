@@ -40,7 +40,12 @@ export async function loadQueueState(now = new Date()) {
   });
   const queue: SimJob[] = active
     .filter((j) => j.status === 'QUEUED')
-    .map((j) => ({ id: j.id, sheets: j.totalSheets, requestedPrinterId: j.requestedPrinterId }));
+    // A job moved off a printer part-way only has its remaining sheets left to print.
+    .map((j) => ({
+      id: j.id,
+      sheets: j.totalSheets - j.sheetsPrinted,
+      requestedPrinterId: j.requestedPrinterId,
+    }));
 
   return { printers, sim, queue, active, speed, settings };
 }

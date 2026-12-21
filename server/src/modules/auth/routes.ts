@@ -14,9 +14,9 @@ export const authRouter = Router();
 
 const BCRYPT_COST = 10;
 // Compared against when the email is unknown, so both cases take about as long.
-const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_COST);
+export const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_COST);
 
-const toPublic = (u: AuthUser): PublicUser => ({
+export const toPublic = (u: AuthUser): PublicUser => ({
   id: u.id,
   name: u.name,
   email: u.email,
@@ -25,7 +25,7 @@ const toPublic = (u: AuthUser): PublicUser => ({
 });
 
 /** New session id on every login, so an old cookie can never be promoted (session fixation). */
-async function startSession(req: Request, userId: string) {
+export async function startSession(req: Request, userId: string) {
   await new Promise<void>((resolve, reject) =>
     req.session.regenerate((err) => (err ? reject(err) : resolve())),
   );
@@ -35,7 +35,7 @@ async function startSession(req: Request, userId: string) {
   );
 }
 
-const loginLimiter = rateLimit({
+export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   skipSuccessfulRequests: true,
@@ -97,6 +97,14 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
   if (!user || !ok) {
     throw new HttpError(401, 'INVALID_CREDENTIALS', 'That email and password don\u2019t match.');
   }
+  // Shop staff use the operator site, which has its own sign-in.
+  if (user.role !== 'STUDENT') {
+    throw new HttpError(
+      403,
+      'WRONG_SITE',
+      'This is the student site. Shop staff sign in on the operator site.',
+    );
+  }
   await startSession(req, user.id);
   res.json({ user: toPublic(user) } satisfies MeResponse);
 });
@@ -111,6 +119,7 @@ authRouter.post('/logout', async (req, res) => {
 
 /** Who is signed in. Signed out is a normal answer here, not an error. */
 authRouter.get('/me', async (req, res) => {
-  const user = await loadUser(req);
+  const found = await loadUser(req);
+  const user = found?.role === 'STUDENT' ? found : null;
   res.json({ user: user ? toPublic(user) : null } satisfies MeResponse);
 });

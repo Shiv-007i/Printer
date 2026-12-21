@@ -1,0 +1,13 @@
+# Keep secrets, student files and local clutter out of the images.
+.env
+.env.*
+!.env.example
+**/node_modules
+**/dist
+storage
+test-pdfs
+.playwright-mcp
+.git
+.claude
+coverage
+*.log

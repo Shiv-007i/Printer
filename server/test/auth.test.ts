@@ -82,7 +82,7 @@ describe('signup', () => {
       .post('/api/auth/signup')
       .send({ ...free, rollNumber: 'abc' });
     expect(bad.status).toBe(400);
-    expect(await prisma.user.count()).toBe(2);
+    expect(await prisma.user.count({ where: { role: 'STUDENT' } })).toBe(2);
   });
 });
 

@@ -90,6 +90,7 @@ export type ShopStatus = z.infer<typeof shopStatusSchema>;
 
 export * from './print.js';
 export * from './orders.js';
+export * from './operator.js';
 
 export const colourModeSchema = z.enum(['BW', 'COLOUR']);
 export const sidesSchema = z.enum(['SINGLE', 'DOUBLE']);

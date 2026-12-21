@@ -14,6 +14,14 @@ export async function student(n: 1 | 2): Promise<Agent> {
   return agent;
 }
 
+export async function operator(): Promise<Agent> {
+  const agent = request.agent(app);
+  await agent
+    .post('/api/operator/auth/login')
+    .send({ email: 'operator1@xyzcollege.edu.in', password: PASSWORD });
+  return agent;
+}
+
 /** Uploads a blank PDF and returns its id. */
 export async function uploadPdf(agent: Agent, pages: number, name = 'notes.pdf'): Promise<string> {
   const res = await agent

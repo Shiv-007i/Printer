@@ -15,7 +15,7 @@ import { newPickupToken } from '../../lib/tokens.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { HttpError } from '../../middleware/errors.js';
 import { parseBody } from '../../middleware/validate.js';
-import { estimateQueue } from '../printing/estimate.js';
+import { estimateQueue, printTime } from '../printing/estimate.js';
 import { loadQueueState } from '../printing/state.js';
 import { toJobDto } from '../jobs/dto.js';
 
@@ -45,6 +45,12 @@ async function activePricing() {
 export async function printerOptions(sheets: number): Promise<PrinterOption[]> {
   const { printers, sim, queue, speed } = await loadQueueState();
   const choices = [null, ...printers];
+  // When a printer finishes everything it has now: its current job plus queued jobs that asked for it.
+  const freeIn = (id: string) => {
+    const s = sim.find((x) => x.id === id)!;
+    const mine = queue.filter((j) => j.requestedPrinterId === id).reduce((n, j) => n + j.sheets, 0);
+    return printTime(s.busySheets + mine, s, s.reloadingFor).seconds;
+  };
   return choices.map((p) => {
     const probe = { id: 'new-order', sheets, requestedPrinterId: p?.id ?? null };
     const eta = estimateQueue(sim, [...queue, probe]).get(probe.id);
@@ -57,7 +63,9 @@ export async function printerOptions(sheets: number): Promise<PrinterOption[]> {
       bwPpm: p?.bwPpm ?? null,
       etaSeconds: eta ? Math.ceil(eta.readySeconds / speed) : -1,
       jobsAhead: ahead.length,
+      freeInSeconds: p ? Math.ceil(freeIn(p.id) / speed) : null,
       isPaused: p?.isPaused ?? false,
+      isOutOfPaper: p ? p.paperRemainingSheets === 0 && !p.reloadingUntil : false,
     };
   });
 }
@@ -215,6 +223,13 @@ quotesRouter.post('/:id/confirm', async (req, res) => {
   if (choice !== 'any' && !requested) {
     throw new HttpError(422, 'UNKNOWN_PRINTER', 'Choose one of the shop printers.');
   }
+  if (requested?.isPaused) {
+    throw new HttpError(
+      409,
+      'PRINTER_CLOSED',
+      `${requested.name} is closed right now. Choose another printer.`,
+    );
+  }
   const options = await printerOptions(quote.sheets);
   const eta = options.find((o) => o.choice === choice)?.etaSeconds ?? 0;
 
@@ -264,8 +279,13 @@ quotesRouter.post('/:id/confirm', async (req, res) => {
     });
     res.status(201).json({ job: await toJobDto(jobId) });
   } catch (error) {
-    // Two confirms raced: the other one created the job. Answer with it.
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    // Two confirms raced and the other one created the job. Depending on timing this one either
+    // hits the unique quote_id, or waits on the PDFs' row locks and then finds them already used.
+    // Either way, answer with the job that exists.
+    const raced =
+      (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') ||
+      (error instanceof HttpError && error.code === 'UPLOAD_GONE');
+    if (raced) {
       const job = await prisma.printJob.findUnique({ where: { quoteId: quote.id } });
       if (job) return res.json({ job: await toJobDto(job.id) });
     }

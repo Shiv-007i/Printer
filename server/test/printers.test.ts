@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/lib/prisma.js';
 import { tick } from '../src/modules/printing/worker.js';
-import { placeOrder, student, uploadPdf } from './helpers/agents.js';
+import { operator, placeOrder, student, uploadPdf } from './helpers/agents.js';
 import { resetDb, seedBasics } from './helpers/db.js';
 
 beforeEach(async () => {
@@ -28,24 +28,67 @@ describe('virtual printers', () => {
     expect((await printer('brother-hl-l2440dw')).paperRemainingSheets).toBe(25 - 6);
   });
 
-  it('stop for the reload when the tray runs dry, then carry on', async () => {
+  it('stop when the tray runs dry and wait for the operator to refill it', async () => {
     const a = await student(1);
     // 18 sheets on the Canon, whose demo tray holds 15.
     const id = await placeOrder(a, [{ uploadId: await uploadPdf(a, 18) }], 'canon-lbp6030w');
-    const t0 = new Date(Date.now());
+    const t0 = new Date();
     await tick(0, t0);
     await tick(60_000, t0); // a minute would print 19, but the tray only has 15
     expect((await job(id)).sheetsPrinted).toBe(15);
     const canon = await printer('canon-lbp6030w');
-    expect(canon.paperRemainingSheets).toBe(0);
-    expect(canon.reloadingUntil?.getTime()).toBe(t0.getTime() + 8000);
+    expect(canon).toMatchObject({ paperRemainingSheets: 0, reloadingUntil: null });
+    expect(canon.paperOutAt?.getTime()).toBe(t0.getTime());
 
-    await tick(5000, new Date(t0.getTime() + 5000)); // still reloading
+    // No automatic reload: 20 s later it's still waiting.
+    await tick(20_000, new Date(t0.getTime() + 20_000));
+    expect(await job(id)).toMatchObject({ sheetsPrinted: 15, status: 'PRINTING' });
+
+    // The operator refills: 8 s, then it finishes the last 3 sheets.
+    const op = await operator();
+    expect((await op.post('/api/operator/printers/canon-lbp6030w/refill')).status).toBe(200);
+    const refilledAt = (await printer('canon-lbp6030w')).reloadingUntil!;
+    await tick(1000, new Date(refilledAt.getTime() - 1000)); // still loading
     expect((await job(id)).sheetsPrinted).toBe(15);
-    const after = new Date(t0.getTime() + 8000);
-    await tick(10_000, after); // tray refilled, prints the last 3
+    await tick(10_000, refilledAt);
     expect(await job(id)).toMatchObject({ status: 'READY', sheetsPrinted: 18 });
-    expect((await printer('canon-lbp6030w')).paperRemainingSheets).toBe(12);
+    expect(await printer('canon-lbp6030w')).toMatchObject({
+      paperRemainingSheets: 12,
+      paperOutAt: null,
+    });
+  });
+
+  it('move the rest of a job to another printer if nobody refills in 30 s', async () => {
+    const a = await student(1);
+    const id = await placeOrder(a, [{ uploadId: await uploadPdf(a, 18) }], 'canon-lbp6030w');
+    const t0 = new Date();
+    await tick(0, t0);
+    await tick(60_000, t0); // prints 15, tray empty
+    await tick(1000, new Date(t0.getTime() + 29_000));
+    expect((await job(id)).printer?.code).toBe('canon-lbp6030w');
+
+    await tick(1000, new Date(t0.getTime() + 30_000)); // waited 30 s: moved back to the queue
+    expect(await job(id)).toMatchObject({
+      status: 'QUEUED',
+      printerId: null,
+      requestedPrinterId: null,
+      sheetsPrinted: 15,
+    });
+    await tick(10_000, new Date(t0.getTime() + 31_000)); // the Brother takes it and prints the last 3
+    const done = await job(id);
+    expect(done).toMatchObject({ status: 'READY', sheetsPrinted: 18 });
+    expect(done.printer?.code).toBe('brother-hl-l2440dw');
+
+    // The student is told where each part is.
+    const res = await a.get(`/api/jobs/${id}`);
+    expect(res.body.job.moved).toMatchObject({
+      reason: 'OUT_OF_PAPER',
+      from: { name: 'Printer 3' },
+    });
+    expect(res.body.job.parts).toEqual([
+      { printer: expect.objectContaining({ name: 'Printer 3' }), sheets: 15 },
+      { printer: expect.objectContaining({ name: 'Printer 2' }), sheets: 3 },
+    ]);
   });
 
   it('leave a job for the printer the student picked', async () => {

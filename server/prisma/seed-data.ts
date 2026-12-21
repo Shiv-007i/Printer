@@ -6,6 +6,13 @@
 export const COLLEGE_EMAIL_DOMAIN = 'xyzcollege.edu.in';
 export const DEMO_STUDENT_PASSWORD = 'student123';
 
+/** Shop staff for the operator site (fake people). */
+export const DEMO_OPERATOR_PASSWORD = 'operator123';
+export const SHOP_OPERATORS = [
+  { name: 'Ramesh Kumar', email: `operator1@${COLLEGE_EMAIL_DOMAIN}` },
+  { name: 'Sunita Verma', email: `operator2@${COLLEGE_EMAIL_DOMAIN}` },
+] as const;
+
 const DEPARTMENTS = [
   { code: 'CS', name: 'Computer Science and Engineering' },
   { code: 'EC', name: 'Electronics and Communication Engineering' },
