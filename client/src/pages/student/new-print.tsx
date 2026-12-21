@@ -14,6 +14,7 @@ import { PrintSummaryBar, PrintSummaryPanel } from '@/components/print-summary';
 import { Button } from '@/components/ui/button';
 import { useElementWidth } from '@/hooks/use-element-width';
 import { useAuth } from '@/hooks/use-auth';
+import { useCheckout } from '@/hooks/use-checkout';
 import { usePdf } from '@/hooks/use-pdf';
 import { useBasket, type BasketItem } from '@/lib/basket';
 import { checkItem, summariseOrder } from '@/lib/order';
@@ -203,6 +204,12 @@ function Editor({ pdf, item, sizeBytes, items, isFull, onChange, onRemove, onAdd
   const selected = useMemo(() => new Set(check.ok ? check.pages : []), [check]);
   const summary = summariseOrder(items, pricing);
   const rangeError = pageMode === 'custom' && !check.ok ? check.message : undefined;
+  const checkout = useCheckout(items);
+  const go = {
+    onContinue: () => checkout.mutate(),
+    pending: checkout.isPending,
+    error: checkout.error?.message ?? null,
+  };
   const isPrinted = (n: number) => selected.has(n);
   // Fit the page by height: short enough on phones that the settings stay close, and on wide
   // screens about one screen tall. Landscape pages come out wider for the same height.
@@ -349,12 +356,12 @@ function Editor({ pdf, item, sizeBytes, items, isFull, onChange, onRemove, onAdd
             />
           </div>
           <div className="mt-6 max-lg:hidden">
-            <PrintSummaryPanel summary={summary} />
+            <PrintSummaryPanel summary={summary} {...go} />
           </div>
         </aside>
       </div>
 
-      <PrintSummaryBar summary={summary} className="lg:hidden" />
+      <PrintSummaryBar summary={summary} className="lg:hidden" {...go} />
     </>
   );
 }

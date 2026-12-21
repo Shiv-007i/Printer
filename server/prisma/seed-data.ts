@@ -112,7 +112,8 @@ export function buildDirectory(): DirectoryStudent[] {
 
 /**
  * The shop's three virtual printers, all A4 black & white. Figures from the makers' and
- * retailers' spec sheets (docs/decisions.md). Paper reload (8 s) is the demo's agreed estimate;
+ * retailers' spec sheets (docs/decisions.md). Trays are kept small on purpose (real sizes: 150,
+ * 250, 150) so a demo order runs out of paper and shows the 8 s reload, the demo's agreed estimate;
  * first-page-out time isn't modelled. Double-sided isn't offered yet, even on the Brother.
  */
 export const SHOP_PRINTERS = [
@@ -125,8 +126,8 @@ export const SHOP_PRINTERS = [
     colourSupported: false,
     duplexSupported: false, // manual duplex only
     handlingOverheadSeconds: 0,
-    paperCapacitySheets: 150,
-    paperRemainingSheets: 150,
+    paperCapacitySheets: 20,
+    paperRemainingSheets: 20,
     paperReloadSeconds: 8,
   },
   {
@@ -138,8 +139,8 @@ export const SHOP_PRINTERS = [
     colourSupported: false,
     duplexSupported: true, // automatic duplex, not used by the demo yet
     handlingOverheadSeconds: 0,
-    paperCapacitySheets: 250,
-    paperRemainingSheets: 250,
+    paperCapacitySheets: 25,
+    paperRemainingSheets: 25,
     paperReloadSeconds: 8,
   },
   {
@@ -151,8 +152,8 @@ export const SHOP_PRINTERS = [
     colourSupported: false,
     duplexSupported: false,
     handlingOverheadSeconds: 0,
-    paperCapacitySheets: 150,
-    paperRemainingSheets: 150,
+    paperCapacitySheets: 15,
+    paperRemainingSheets: 15,
     paperReloadSeconds: 8,
   },
 ] as const;

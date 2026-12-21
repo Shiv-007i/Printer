@@ -28,17 +28,39 @@ function SummaryText({ s }: { s: OrderSummary | null }) {
   );
 }
 
-const CONTINUE_NOTE = 'Confirming orders opens in the next update.';
+export interface ContinueProps {
+  onContinue: () => void;
+  pending: boolean;
+  error: string | null;
+}
+
+function ContinueButton({
+  summary,
+  onContinue,
+  pending,
+  className,
+}: { summary: OrderSummary | null; className?: string } & ContinueProps) {
+  return (
+    <Button className={className} disabled={!summary?.ok || pending} onClick={onContinue}>
+      {pending ? 'Checking…' : 'Continue'}
+    </Button>
+  );
+}
 
 /** In the settings panel on wide screens. */
-export function PrintSummaryPanel({ summary }: { summary: OrderSummary | null }) {
+export function PrintSummaryPanel({
+  summary,
+  ...go
+}: { summary: OrderSummary | null } & ContinueProps) {
   return (
     <div className="grid gap-4 border-t pt-5">
       <SummaryText s={summary} />
-      <Button className="h-12 text-base" disabled>
-        Continue
-      </Button>
-      <p className="text-sm text-muted-foreground">{CONTINUE_NOTE}</p>
+      <ContinueButton summary={summary} {...go} className="h-12 text-base" />
+      {go.error && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {go.error}
+        </p>
+      )}
     </div>
   );
 }
@@ -47,10 +69,11 @@ export function PrintSummaryPanel({ summary }: { summary: OrderSummary | null })
 export function PrintSummaryBar({
   summary,
   className,
+  ...go
 }: {
   summary: OrderSummary | null;
   className?: string;
-}) {
+} & ContinueProps) {
   return (
     <div
       className={cn(
@@ -60,13 +83,13 @@ export function PrintSummaryBar({
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
         <SummaryText s={summary} />
-        <Button className="h-12 shrink-0 px-6 text-base" disabled aria-describedby="continue-note">
-          Continue
-        </Button>
+        <ContinueButton summary={summary} {...go} className="h-12 shrink-0 px-6 text-base" />
       </div>
-      <p id="continue-note" className="sr-only">
-        {CONTINUE_NOTE}
-      </p>
+      {go.error && (
+        <p role="alert" className="mx-auto mt-2 max-w-6xl text-sm font-medium text-destructive">
+          {go.error}
+        </p>
+      )}
     </div>
   );
 }

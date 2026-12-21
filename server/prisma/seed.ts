@@ -32,12 +32,11 @@ async function main() {
   }
 
   for (const p of SHOP_PRINTERS) {
-    // Re-running the seed keeps the paper level the virtual printer has reached.
-    const { paperRemainingSheets, ...fixed } = p;
+    // Re-running the seed also refills the trays.
     await prisma.printer.upsert({
       where: { code: p.code },
-      create: { ...fixed, paperRemainingSheets },
-      update: fixed,
+      create: p,
+      update: { ...p, reloadingUntil: null },
     });
   }
 

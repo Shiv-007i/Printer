@@ -60,12 +60,17 @@ export const shopStatusSchema = z.object({
   closedMessage: z.string().nullable(),
   /** Jobs waiting or printing, across all printers. */
   queueLength: z.number().int(),
+  /** Virtual printers run this many times faster than real life. */
+  demoSpeed: z.number().int(),
   printers: z.array(
     z.object({
+      code: z.string(),
       name: z.string(),
       model: z.string(),
       isPaused: z.boolean(),
       isPrinting: z.boolean(),
+      /** Seconds until the tray is refilled, while reloading paper. */
+      reloadSecondsLeft: z.number().nullable(),
       bwPpm: z.number().int(),
       colourSupported: z.boolean(),
       duplexSupported: z.boolean(),
@@ -84,6 +89,7 @@ export type ShopStatus = z.infer<typeof shopStatusSchema>;
 // ---- Printing ----
 
 export * from './print.js';
+export * from './orders.js';
 
 export const colourModeSchema = z.enum(['BW', 'COLOUR']);
 export const sidesSchema = z.enum(['SINGLE', 'DOUBLE']);

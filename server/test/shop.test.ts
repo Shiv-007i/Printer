@@ -17,9 +17,9 @@ describe('GET /api/shop/status', () => {
     const status = shopStatusSchema.parse(res.body);
     expect(status).toMatchObject({ isOpen: true, queueLength: 0 });
     expect(status.printers.map((p) => [p.name, p.model, p.bwPpm, p.paperCapacitySheets])).toEqual([
-      ['Printer 1', 'HP Laser 108w', 20, 150],
-      ['Printer 2', 'Brother HL-L2440DW', 30, 250],
-      ['Printer 3', 'Canon imageCLASS LBP6030W', 19, 150],
+      ['Printer 1', 'HP Laser 108w', 20, 20],
+      ['Printer 2', 'Brother HL-L2440DW', 30, 25],
+      ['Printer 3', 'Canon imageCLASS LBP6030W', 19, 15],
     ]);
     expect(status.printers.every((p) => !p.colourSupported && !p.isPrinting)).toBe(true);
   });

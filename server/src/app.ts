@@ -4,6 +4,8 @@ import { errorHandler, notFound } from './middleware/errors.js';
 import { sessionMiddleware } from './middleware/session.js';
 import { authRouter } from './modules/auth/routes.js';
 import { healthRouter } from './modules/health/routes.js';
+import { jobsRouter } from './modules/jobs/routes.js';
+import { quotesRouter } from './modules/orders/routes.js';
 import { pricingRouter } from './modules/pricing/routes.js';
 import { shopRouter } from './modules/shop/routes.js';
 import { uploadsRouter } from './modules/uploads/routes.js';
@@ -24,6 +26,8 @@ export function createApp() {
   app.use('/api/shop', shopRouter);
   app.use('/api/pricing', pricingRouter);
   app.use('/api/uploads', uploadsRouter);
+  app.use('/api/quotes', quotesRouter);
+  app.use('/api/jobs', jobsRouter);
 
   app.use(notFound);
   app.use(errorHandler);

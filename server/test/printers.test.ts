@@ -1,0 +1,97 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { prisma } from '../src/lib/prisma.js';
+import { tick } from '../src/modules/printing/worker.js';
+import { placeOrder, student, uploadPdf } from './helpers/agents.js';
+import { resetDb, seedBasics } from './helpers/db.js';
+
+beforeEach(async () => {
+  await resetDb();
+  await seedBasics();
+});
+
+const job = (id: string) =>
+  prisma.printJob.findUniqueOrThrow({ where: { id }, include: { printer: true } });
+const printer = (code: string) => prisma.printer.findUniqueOrThrow({ where: { code } });
+
+describe('virtual printers', () => {
+  it('give the job to the fastest free printer and print at its speed', async () => {
+    const a = await student(1);
+    const id = await placeOrder(a, [{ uploadId: await uploadPdf(a, 6) }]);
+    const t0 = new Date();
+    await tick(0, t0); // picks it up
+    expect((await job(id)).printer?.code).toBe('brother-hl-l2440dw');
+    await tick(4000, t0); // 30 ppm: 2 sheets in 4 s
+    expect((await job(id)).sheetsPrinted).toBe(2);
+    await tick(8000, t0);
+    const done = await job(id);
+    expect(done).toMatchObject({ status: 'READY', sheetsPrinted: 6 });
+    expect((await printer('brother-hl-l2440dw')).paperRemainingSheets).toBe(25 - 6);
+  });
+
+  it('stop for the reload when the tray runs dry, then carry on', async () => {
+    const a = await student(1);
+    // 18 sheets on the Canon, whose demo tray holds 15.
+    const id = await placeOrder(a, [{ uploadId: await uploadPdf(a, 18) }], 'canon-lbp6030w');
+    const t0 = new Date(Date.now());
+    await tick(0, t0);
+    await tick(60_000, t0); // a minute would print 19, but the tray only has 15
+    expect((await job(id)).sheetsPrinted).toBe(15);
+    const canon = await printer('canon-lbp6030w');
+    expect(canon.paperRemainingSheets).toBe(0);
+    expect(canon.reloadingUntil?.getTime()).toBe(t0.getTime() + 8000);
+
+    await tick(5000, new Date(t0.getTime() + 5000)); // still reloading
+    expect((await job(id)).sheetsPrinted).toBe(15);
+    const after = new Date(t0.getTime() + 8000);
+    await tick(10_000, after); // tray refilled, prints the last 3
+    expect(await job(id)).toMatchObject({ status: 'READY', sheetsPrinted: 18 });
+    expect((await printer('canon-lbp6030w')).paperRemainingSheets).toBe(12);
+  });
+
+  it('leave a job for the printer the student picked', async () => {
+    const a = await student(1);
+    const id = await placeOrder(a, [{ uploadId: await uploadPdf(a, 2) }], 'hp-laser-108w');
+    await prisma.printer.update({ where: { code: 'hp-laser-108w' }, data: { isPaused: true } });
+    await tick(0);
+    expect((await job(id)).status).toBe('QUEUED'); // the free Brother and Canon leave it alone
+    await prisma.printer.update({ where: { code: 'hp-laser-108w' }, data: { isPaused: false } });
+    await tick(0);
+    expect((await job(id)).printer?.code).toBe('hp-laser-108w');
+  });
+
+  it('serve the queue in order, one job per printer at a time', async () => {
+    const a = await student(1);
+    const ids = [];
+    for (let i = 0; i < 4; i++)
+      ids.push(await placeOrder(a, [{ uploadId: await uploadPdf(a, 1) }]));
+    await tick(0);
+    const jobs = await Promise.all(ids.map(job));
+    expect(jobs.map((j) => j.status)).toEqual(['PRINTING', 'PRINTING', 'PRINTING', 'QUEUED']);
+    expect(jobs.slice(0, 3).map((j) => j.printer?.code)).toEqual([
+      'brother-hl-l2440dw',
+      'hp-laser-108w',
+      'canon-lbp6030w',
+    ]);
+  });
+
+  it('run faster at demo speed', async () => {
+    await prisma.shopSettings.update({ where: { id: 1 }, data: { demoSpeed: 20 } });
+    const a = await student(1);
+    const id = await placeOrder(a, [{ uploadId: await uploadPdf(a, 10) }]);
+    await tick(0);
+    await tick(1000); // 30 ppm × 20 = 10 sheets a second
+    expect((await job(id)).status).toBe('READY');
+  });
+});
+
+describe('PUT /api/shop/demo-speed', () => {
+  it('needs a login and accepts only the offered speeds', async () => {
+    const { app } = await import('./helpers/agents.js');
+    const request = (await import('supertest')).default;
+    expect((await request(app).put('/api/shop/demo-speed').send({ speed: 5 })).status).toBe(401);
+    const a = await student(1);
+    expect((await a.put('/api/shop/demo-speed').send({ speed: 7 })).status).toBe(400);
+    expect((await a.put('/api/shop/demo-speed').send({ speed: 5 })).status).toBe(200);
+    expect((await a.get('/api/shop/status')).body.demoSpeed).toBe(5);
+  });
+});

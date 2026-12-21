@@ -1,7 +1,9 @@
-import type { ShopStatus } from '@campusprint/shared';
+import { demoSpeedSchema, type ShopStatus } from '@campusprint/shared';
 import { Router } from 'express';
 import { config } from '../../config.js';
 import { prisma } from '../../lib/prisma.js';
+import { requireAuth } from '../../middleware/auth.js';
+import { parseBody } from '../../middleware/validate.js';
 
 export const shopRouter = Router();
 
@@ -14,16 +16,23 @@ shopRouter.get('/status', async (_req, res) => {
     prisma.printJob.findMany({ where: { status: 'PRINTING' }, select: { printerId: true } }),
   ]);
   const busy = new Set(printing.map((j) => j.printerId));
+  const now = Date.now();
 
   res.json({
     isOpen: settings?.isOpen ?? false,
     closedMessage: settings?.closedMessage ?? null,
     queueLength,
+    demoSpeed: settings?.demoSpeed ?? 1,
     printers: printers.map((p) => ({
+      code: p.code,
       name: p.name,
       model: p.model,
       isPaused: p.isPaused,
       isPrinting: busy.has(p.id),
+      reloadSecondsLeft:
+        p.reloadingUntil && p.reloadingUntil.getTime() > now
+          ? Math.ceil((p.reloadingUntil.getTime() - now) / 1000)
+          : null,
       bwPpm: p.bwPpm,
       colourSupported: p.colourSupported,
       duplexSupported: p.duplexSupported,
@@ -36,4 +45,14 @@ shopRouter.get('/status', async (_req, res) => {
       maxCopies: config.MAX_COPIES,
     },
   } satisfies ShopStatus);
+});
+
+/**
+ * Demo control: run the virtual printers faster. With no shop-staff role yet, any signed-in
+ * student may switch it (docs/decisions.md). It changes timing only, never prices or order.
+ */
+shopRouter.put('/demo-speed', requireAuth, async (req, res) => {
+  const { speed } = parseBody(demoSpeedSchema, req);
+  await prisma.shopSettings.update({ where: { id: 1 }, data: { demoSpeed: speed } });
+  res.json({ demoSpeed: speed });
 });

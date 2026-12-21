@@ -156,15 +156,6 @@ describe('reading uploads', () => {
 
 describe('GET /api/pricing', () => {
   it('is public and returns the active rates', async () => {
-    await prisma.pricingConfig.create({
-      data: {
-        version: 1,
-        bwRatePaise: 200,
-        colourRatePaise: 1000,
-        minimumChargePaise: 200,
-        isActive: true,
-      },
-    });
     const res = await request(app).get('/api/pricing');
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ version: 1, bwRatePaise: 200, basis: 'PER_SIDE' });

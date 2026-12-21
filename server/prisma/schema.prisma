@@ -97,8 +97,11 @@ model Printer {
   paperRemainingSheets    Int        @map("paper_remaining_sheets")
   /// Pause while the tray is refilled.
   paperReloadSeconds      Int        @map("paper_reload_seconds")
+  /// Set while the tray is being refilled; the printer resumes at this time.
+  reloadingUntil          DateTime?  @map("reloading_until")
   isPaused                Boolean    @default(false) @map("is_paused")
-  jobs                    PrintJob[]
+  jobs                    PrintJob[] @relation("AssignedPrinter")
+  requestedJobs           PrintJob[] @relation("RequestedPrinter")
   createdAt               DateTime   @default(now()) @map("created_at")
   updatedAt               DateTime   @updatedAt @map("updated_at")
 
@@ -110,6 +113,8 @@ model ShopSettings {
   id            Int      @id @default(1)
   isOpen        Boolean  @default(true) @map("is_open")
   closedMessage String?  @map("closed_message")
+  /// Virtual printers run this many times faster than real life (1 = real time). Demo only.
+  demoSpeed     Int      @default(1) @map("demo_speed")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
@@ -140,7 +145,7 @@ model Upload {
   pageCount        Int          @map("page_count")
   status           UploadStatus @default(STAGED)
   expiresAt        DateTime     @map("expires_at")
-  quotes           Quote[]
+  quoteItems       QuoteItem[]
   createdAt        DateTime     @default(now()) @map("created_at")
   updatedAt        DateTime     @updatedAt @map("updated_at")
 
@@ -149,31 +154,51 @@ model Upload {
 }
 
 model Quote {
-  id              String     @id @default(uuid()) @db.Uuid
-  userId          String     @map("user_id") @db.Uuid
-  user            User       @relation(fields: [userId], references: [id])
-  uploadId        String     @map("upload_id") @db.Uuid
-  upload          Upload     @relation(fields: [uploadId], references: [id])
-  /// Selected 1-based page numbers, in print order.
-  pageList        Int[]      @map("page_list")
-  copies          Int
-  colourMode      ColourMode @map("colour_mode")
+  id              String      @id @default(uuid()) @db.Uuid
+  userId          String      @map("user_id") @db.Uuid
+  user            User        @relation(fields: [userId], references: [id])
+  /// One line per PDF, in the order the student added them.
+  items           QuoteItem[]
+  colourMode      ColourMode  @map("colour_mode")
   sides           Sides
-  selectedPages   Int        @map("selected_pages")
-  billableUnits   Int        @map("billable_units")
+  billableUnits   Int         @map("billable_units")
   sheets          Int
-  amountPaise     Int        @map("amount_paise")
-  pricingVersion  Int        @map("pricing_version")
-  finalStorageKey String?    @map("final_storage_key")
-  etaMinSeconds   Int?       @map("eta_min_seconds")
-  etaMaxSeconds   Int?       @map("eta_max_seconds")
-  expiresAt       DateTime   @map("expires_at")
+  subtotalPaise   Int         @map("subtotal_paise")
+  /// Subtotal, never less than one minimum charge per order. Worked out by the server only.
+  amountPaise     Int         @map("amount_paise")
+  pricingVersion  Int         @map("pricing_version")
+  finalStorageKey String?     @map("final_storage_key")
+  etaMinSeconds   Int?        @map("eta_min_seconds")
+  etaMaxSeconds   Int?        @map("eta_max_seconds")
+  expiresAt       DateTime    @map("expires_at")
   job             PrintJob?
-  createdAt       DateTime   @default(now()) @map("created_at")
-  updatedAt       DateTime   @updatedAt @map("updated_at")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
 
   @@index([userId])
   @@map("quotes")
+}
+
+model QuoteItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  quoteId       String   @map("quote_id") @db.Uuid
+  quote         Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  uploadId      String   @map("upload_id") @db.Uuid
+  upload        Upload   @relation(fields: [uploadId], references: [id])
+  /// 0-based place in the order; files print in this order.
+  position      Int
+  /// Selected 1-based page numbers, in print order.
+  pageList      Int[]    @map("page_list")
+  copies        Int
+  selectedPages Int      @map("selected_pages")
+  billableUnits Int      @map("billable_units")
+  sheets        Int
+  subtotalPaise Int      @map("subtotal_paise")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@unique([quoteId, position])
+  @@unique([quoteId, uploadId])
+  @@map("quote_items")
 }
 
 model PrintJob {
@@ -185,7 +210,10 @@ model PrintJob {
   quote                   Quote        @relation(fields: [quoteId], references: [id])
   /// Empty while queued: the first printer to come free takes the next job (Phase 4).
   printerId               String?      @map("printer_id") @db.Uuid
-  printer                 Printer?     @relation(fields: [printerId], references: [id], onDelete: Restrict)
+  printer                 Printer?     @relation("AssignedPrinter", fields: [printerId], references: [id], onDelete: Restrict)
+  /// The printer the student picked, or empty for "first free printer".
+  requestedPrinterId      String?      @map("requested_printer_id") @db.Uuid
+  requestedPrinter        Printer?     @relation("RequestedPrinter", fields: [requestedPrinterId], references: [id], onDelete: Restrict)
   /// Non-secret reference shown to people, e.g. CP-0142.
   jobReference            String       @unique @default(dbgenerated("('CP-'::text || lpad((nextval('job_ref_seq'::regclass))::text, 4, '0'::text))")) @map("job_reference")
   pickupToken             String       @unique @map("pickup_token")
@@ -197,8 +225,9 @@ model PrintJob {
   studentMessage          String?      @map("student_message")
   staffNote               String?      @map("staff_note")
   finalStorageKey         String?      @map("final_storage_key")
-  selectedPages           Int          @map("selected_pages")
-  copies                  Int
+  /// Sheets in the whole order, and how many the printer has put out so far.
+  totalSheets             Int          @map("total_sheets")
+  sheetsPrinted           Int          @default(0) @map("sheets_printed")
   colourMode              ColourMode   @map("colour_mode")
   sides                   Sides
   estimatedServiceSeconds Int          @map("estimated_service_seconds")

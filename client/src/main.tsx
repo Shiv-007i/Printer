@@ -19,6 +19,16 @@ const router = createBrowserRouter([
     children: [
       { path: '/jobs', element: <MyPrintsPage /> },
       {
+        path: '/jobs/:jobId',
+        HydrateFallback: () => null,
+        lazy: async () => ({ Component: (await import('@/pages/student/job')).JobPage }),
+      },
+      {
+        path: '/checkout/:quoteId',
+        HydrateFallback: () => null,
+        lazy: async () => ({ Component: (await import('@/pages/student/checkout')).CheckoutPage }),
+      },
+      {
         path: '/new/:uploadId',
         HydrateFallback: () => null,
         // Loaded on demand: it brings pdf.js, which the other screens don't need.

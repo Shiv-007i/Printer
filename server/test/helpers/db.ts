@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '../../src/lib/prisma.js';
-import { SHOP_PRINTERS } from '../../prisma/seed-data.js';
+import { PRICING_V1, SHOP_PRINTERS } from '../../prisma/seed-data.js';
 
 /** Empties every table and restarts the sequences. */
 export async function resetDb() {
@@ -59,4 +59,5 @@ export async function seedBasics() {
   });
   await prisma.printer.createMany({ data: [...SHOP_PRINTERS] });
   await prisma.shopSettings.create({ data: { id: 1 } });
+  await prisma.pricingConfig.create({ data: PRICING_V1 });
 }

@@ -68,3 +68,17 @@ Later, after the demo: payments, the operator dashboard, colour, double-sided.
 - **Password-protected PDFs** are detected with pdf-lib's `isEncrypted` after loading with `ignoreEncryption`, because its `EncryptedPDFError` can't be matched with `instanceof`.
 - **The preview is greyscale** (a CSS filter on the canvas) because all the shop printers are black & white only. Colour and double-sided controls are left out rather than shown disabled.
 - **The test PDFs** in `test-pdfs/` are generated fake coursework, not real student files.
+
+## Phases 3 and 4 — Ordering and the virtual printers (built together, 2026-12-21)
+
+The student asked to see the whole flow working end to end, so ordering and printing were built in one step.
+
+- **One order, several PDFs.** A quote has one line per PDF (`quote_items`) and becomes one job, with one price, one token and one place in the queue. The minimum charge applies once per order.
+- **"Confirm order" puts the job in the queue exactly once.** In one transaction it marks the PDFs as used, takes `nextval('queue_seq')`, and creates the job. `print_jobs.quote_id` is unique, so a double tap, a retry or a second tab gets the same job back. A second quote for an already ordered PDF is refused (410).
+- **"Payment done" is a pop-up only.** It appears after the order is confirmed and says clearly that no money was taken. The server never sees a payment; real payments come after the demo.
+- **Students may choose a printer** ("First free printer" or a specific one). A job for a chosen printer waits for that printer even if another is free. The review page shows the estimated wait and jobs ahead for each choice.
+- **Small paper trays for the demo:** HP 20, Brother 25, Canon 15 sheets (the real trays hold 150, 250 and 150), so the 8-second paper reload happens often enough to see. While a printer reloads, its job shows "Out of paper: loading more" with a countdown.
+- **Demo speed (real time, 5×, 20×)** speeds up printing and reloads. With no shop-staff role yet, any signed-in student may change it. It changes timing only, never prices or queue order.
+- **The virtual printers run in the API process** (`server/src/modules/printing/worker.ts`, every 250 ms), started from `index.ts` and not `createApp`, so tests drive them by calling `tick()` directly.
+- **Live updates use polling for now** (the job page every second while queued or printing), instead of SSE. It's simpler and fast enough for the demo.
+- **The pickup token is 6 random characters** (`K7P-3QX`) from an alphabet without look-alike characters, made with `crypto.randomInt`.

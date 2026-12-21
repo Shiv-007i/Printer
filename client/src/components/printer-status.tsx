@@ -1,6 +1,6 @@
 import type { ShopStatus } from '@campusprint/shared';
 import { useQuery } from '@tanstack/react-query';
-import { CircleCheck, CirclePause, CircleX, LoaderCircle } from 'lucide-react';
+import { CircleCheck, CirclePause, CircleX, LoaderCircle, Timer } from 'lucide-react';
 import { getShopStatus } from '@/api/auth';
 import { cn } from '@/lib/utils';
 
@@ -11,7 +11,7 @@ export function PrinterStatus() {
   const { data, isPending, isError } = useQuery({
     queryKey: ['shop-status'],
     queryFn: getShopStatus,
-    refetchInterval: 15_000,
+    refetchInterval: 2000,
   });
 
   if (isPending) {
@@ -76,9 +76,11 @@ function PrinterRow({ printer: p, shopOpen }: { printer: Printer; shopOpen: bool
     ? { icon: CircleX, label: 'Closed', busy: false }
     : p.isPaused
       ? { icon: CirclePause, label: 'Paused', busy: false }
-      : p.isPrinting
-        ? { icon: LoaderCircle, label: 'Printing', busy: true }
-        : { icon: CircleCheck, label: 'Ready', busy: false };
+      : p.reloadSecondsLeft !== null
+        ? { icon: Timer, label: `Loading paper · ${p.reloadSecondsLeft} s`, busy: false }
+        : p.isPrinting
+          ? { icon: LoaderCircle, label: 'Printing', busy: true }
+          : { icon: CircleCheck, label: 'Ready', busy: false };
   const paperPercent = Math.round((p.paperRemainingSheets / p.paperCapacitySheets) * 100);
   const paperLow = paperPercent <= 15;
 
