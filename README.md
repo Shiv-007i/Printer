@@ -4,7 +4,7 @@
 > This file is the single source of truth for the project. Read it fully before writing any code.
 >
 > **Project type:** Full-stack web app (college portfolio project, non-commercial)
-> **Status:** In progress. **The first demo narrows this spec**: no payment, no operator yet, and a virtual HP Laser 108w. See “Demo scope” in `docs/decisions.md`, which wins where the two differ.
+> **Status:** In progress. **The first demo narrows this spec**: no payment, no operator yet, and three virtual printers (HP, Brother, Canon). See “Demo scope” in `docs/decisions.md`, which wins where the two differ.
 
 ---
 

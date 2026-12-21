@@ -58,18 +58,21 @@ export type MeResponse = z.infer<typeof meResponseSchema>;
 export const shopStatusSchema = z.object({
   isOpen: z.boolean(),
   closedMessage: z.string().nullable(),
+  /** Jobs waiting or printing, across all printers. */
   queueLength: z.number().int(),
-  printer: z
-    .object({
+  printers: z.array(
+    z.object({
+      name: z.string(),
       model: z.string(),
       isPaused: z.boolean(),
+      isPrinting: z.boolean(),
       bwPpm: z.number().int(),
       colourSupported: z.boolean(),
       duplexSupported: z.boolean(),
       paperRemainingSheets: z.number().int(),
       paperCapacitySheets: z.number().int(),
-    })
-    .nullable(),
+    }),
+  ),
   limits: z.object({
     maxUploadMb: z.number().int(),
     maxPdfPages: z.number().int(),

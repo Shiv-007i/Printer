@@ -24,12 +24,18 @@ The first demo is for teachers, before any payment or shop-staff features exist.
 - **Accounts:** 70 students have ready accounts with the shared demo password `student123`. The other 10 are only in the directory, so sign-up can be shown live. Sign-up takes the student's name from the directory and doesn't ask for it.
 - **No operator role yet.** `OPERATOR` stays in the role enum for later, but no staff account, screens or routes exist.
 - **No payment yet.** Fake prices are shown, and "Confirm order" puts the job straight into the queue. The exactly-once rule moves from payment to order confirmation: one job per quote, enforced by a unique constraint. The payment and webhook tables are left out until payment is added.
-- **One virtual printer: HP Laser 108w (4ZB80A).** It's a B&W-only printer. The spec has no auto-duplex, so orders are B&W, single-sided only for now. Figures from HP and retailer specs:
-  - 20 ppm on A4.
-  - First page out in about 8.3 s; not modelled, by choice.
-  - 150-sheet input tray.
-  - Manual duplex only.
-- **The virtual printer runs the queue itself:** Queued → Printing → Ready. It prints at the real speed, with a demo-speed switch to run faster. When the 150-sheet tray runs out it stops for about 8 s while paper is reloaded, and ETAs include those reloads. Per-job handling time is 0 because there is no staff yet.
+- **Three virtual printers share one queue** (changed 2026-12-21; this was one HP before). All are A4 black & white, and orders are B&W, single-sided only for now. First-page-out time (about 8 s on each) isn't modelled, by choice.
+
+  |                                      | Speed  | Tray | Double-sided             | Source                                           |
+  | ------------------------------------ | ------ | ---- | ------------------------ | ------------------------------------------------ |
+  | Printer 1: HP Laser 108w (4ZB80A)    | 20 ppm | 150  | manual only              | HP and retailer specs                            |
+  | Printer 2: Brother HL-L2440DW        | 30 ppm | 250  | automatic (not used yet) | retailer listings; Brother's own sheet not found |
+  | Printer 3: Canon imageCLASS LBP6030W | 19 ppm | 150  | no                       | Canon Asia spec page                             |
+
+- **Jobs go to whichever printer is free.** A job is queued with no printer (`print_jobs.printer_id` is empty). When a printer comes free it takes the queued job with the lowest `queue_seq`. If several are free at once, the fastest takes it first (Brother, then HP, then Canon). The queue order stays global, so nobody is overtaken because they landed on a slower printer, and ETAs (Phase 3) simulate this same rule. Students don't choose a printer.
+- **Printers have a fixed `code`** (e.g. `brother-hl-l2440dw`) so the seed updates them in place. A printer with job history can't be deleted (`ON DELETE RESTRICT`).
+- **Shop status lists the printers by name and model only**, never their internal ids.
+- **The virtual printers run the queue themselves:** Queued → Printing → Ready. Each prints at its real speed, with a demo-speed switch to run faster. When a printer's tray runs out it stops for about 8 s while paper is reloaded, and ETAs include those reloads. Per-job handling time is 0 because there is no staff yet.
 - **Students mark their own job "Collected"** from their job page.
 - **Passwords use `bcryptjs`** (pure JS) instead of native `bcrypt`. It needs no compiler on Windows or the deploy host, and the hashes are the same format.
 
@@ -38,7 +44,7 @@ The first demo is for teachers, before any payment or shop-staff features exist.
 1. Database, the 80-student directory, sign-up, login and roles; the student home.
 2. Upload and print preview (B&W, single-sided).
 3. Price, ETA and "Confirm order", which puts the job in the queue with `queue_seq`.
-4. The virtual printer: simulation worker, live updates (SSE), job tracking page, "Collected" button, demo speed.
+4. The virtual printers: simulation worker, live updates (SSE), job tracking page, "Collected" button, demo speed.
 5. Cleanup and polish. 6. Deploy.
 
 Later, after the demo: payments, the operator dashboard, colour, double-sided.
@@ -59,5 +65,5 @@ Later, after the demo: payments, the operator dashboard, colour, double-sided.
 - **An empty "Choose pages" box means all pages** until something is typed, so picking that option doesn't flash an error.
 - **An expired or missing upload file returns 410 `FILE_GONE`.** Another student's upload returns 404, the same as one that doesn't exist.
 - **Password-protected PDFs** are detected with pdf-lib's `isEncrypted` after loading with `ignoreEncryption`, because its `EncryptedPDFError` can't be matched with `instanceof`.
-- **The preview is greyscale** (a CSS filter on the canvas) because the HP Laser 108w prints black & white only. Colour and double-sided controls are left out rather than shown disabled.
+- **The preview is greyscale** (a CSS filter on the canvas) because all the shop printers are black & white only. Colour and double-sided controls are left out rather than shown disabled.
 - **The sample PDFs** in `server/prisma/sample-pdfs/` are generated fake coursework, not real student files.

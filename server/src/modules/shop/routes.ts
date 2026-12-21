@@ -5,33 +5,31 @@ import { prisma } from '../../lib/prisma.js';
 
 export const shopRouter = Router();
 
-/** Public: shop open/closed, the printer and how many jobs are waiting. */
+/** Public: shop open/closed, the printers and how many jobs are waiting. */
 shopRouter.get('/status', async (_req, res) => {
-  const [settings, printer] = await Promise.all([
+  const [settings, printers, queueLength, printing] = await Promise.all([
     prisma.shopSettings.findUnique({ where: { id: 1 } }),
-    prisma.printer.findFirst({ orderBy: { createdAt: 'asc' } }),
+    prisma.printer.findMany({ orderBy: { name: 'asc' } }),
+    prisma.printJob.count({ where: { status: { in: ['QUEUED', 'PRINTING'] } } }),
+    prisma.printJob.findMany({ where: { status: 'PRINTING' }, select: { printerId: true } }),
   ]);
-  const queueLength = printer
-    ? await prisma.printJob.count({
-        where: { printerId: printer.id, status: { in: ['QUEUED', 'PRINTING'] } },
-      })
-    : 0;
+  const busy = new Set(printing.map((j) => j.printerId));
 
   res.json({
     isOpen: settings?.isOpen ?? false,
     closedMessage: settings?.closedMessage ?? null,
     queueLength,
-    printer: printer
-      ? {
-          model: printer.model,
-          isPaused: printer.isPaused,
-          bwPpm: printer.bwPpm,
-          colourSupported: printer.colourSupported,
-          duplexSupported: printer.duplexSupported,
-          paperRemainingSheets: printer.paperRemainingSheets,
-          paperCapacitySheets: printer.paperCapacitySheets,
-        }
-      : null,
+    printers: printers.map((p) => ({
+      name: p.name,
+      model: p.model,
+      isPaused: p.isPaused,
+      isPrinting: busy.has(p.id),
+      bwPpm: p.bwPpm,
+      colourSupported: p.colourSupported,
+      duplexSupported: p.duplexSupported,
+      paperRemainingSheets: p.paperRemainingSheets,
+      paperCapacitySheets: p.paperCapacitySheets,
+    })),
     limits: {
       maxUploadMb: config.MAX_UPLOAD_MB,
       maxPdfPages: config.MAX_PDF_PAGES,

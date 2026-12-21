@@ -80,6 +80,9 @@ model User {
 
 model Printer {
   id                      String     @id @default(uuid()) @db.Uuid
+  /// Stable key for the seed, e.g. hp-laser-108w.
+  code                    String     @unique
+  /// Label on the machine in the shop, e.g. Printer 1.
   name                    String
   model                   String
   bwPpm                   Int        @map("bw_ppm")
@@ -180,8 +183,9 @@ model PrintJob {
   /// One job per quote: confirming the same order twice can never queue it twice.
   quoteId                 String       @unique @map("quote_id") @db.Uuid
   quote                   Quote        @relation(fields: [quoteId], references: [id])
-  printerId               String       @map("printer_id") @db.Uuid
-  printer                 Printer      @relation(fields: [printerId], references: [id])
+  /// Empty while queued: the first printer to come free takes the next job (Phase 4).
+  printerId               String?      @map("printer_id") @db.Uuid
+  printer                 Printer?     @relation(fields: [printerId], references: [id], onDelete: Restrict)
   /// Non-secret reference shown to people, e.g. CP-0142.
   jobReference            String       @unique @default(dbgenerated("('CP-'::text || lpad((nextval('job_ref_seq'::regclass))::text, 4, '0'::text))")) @map("job_reference")
   pickupToken             String       @unique @map("pickup_token")
@@ -206,6 +210,7 @@ model PrintJob {
   updatedAt               DateTime     @updatedAt @map("updated_at")
 
   @@index([printerId, status, queueSequence])
+  @@index([status, queueSequence])
   @@index([userId])
   @@map("print_jobs")
 }

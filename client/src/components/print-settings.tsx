@@ -112,7 +112,9 @@ export function PrintSettings(props: PrintSettingsProps) {
 
       <div className="border-t pt-4 text-muted-foreground">
         <p className="font-semibold text-foreground">Black &amp; white, one side of each sheet</p>
-        <p className="mt-1">The shop's HP Laser 108w doesn't print colour or double-sided.</p>
+        <p className="mt-1">
+          All three shop printers are black &amp; white. Double-sided printing isn't offered yet.
+        </p>
       </div>
     </div>
   );

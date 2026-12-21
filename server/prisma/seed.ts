@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '../src/lib/prisma.js';
-import { buildDirectory, DEMO_STUDENT_PASSWORD, PRICING_V1, VIRTUAL_PRINTER } from './seed-data.js';
+import { buildDirectory, DEMO_STUDENT_PASSWORD, PRICING_V1, SHOP_PRINTERS } from './seed-data.js';
 
 /** Safe to run repeatedly: existing rows are updated, never duplicated. */
 async function main() {
@@ -31,11 +31,14 @@ async function main() {
     created++;
   }
 
-  const printer = await prisma.printer.findFirst();
-  if (printer) {
-    await prisma.printer.update({ where: { id: printer.id }, data: VIRTUAL_PRINTER });
-  } else {
-    await prisma.printer.create({ data: VIRTUAL_PRINTER });
+  for (const p of SHOP_PRINTERS) {
+    // Re-running the seed keeps the paper level the virtual printer has reached.
+    const { paperRemainingSheets, ...fixed } = p;
+    await prisma.printer.upsert({
+      where: { code: p.code },
+      create: { ...fixed, paperRemainingSheets },
+      update: fixed,
+    });
   }
 
   await prisma.pricingConfig.upsert({
@@ -50,7 +53,7 @@ async function main() {
   console.log(`College directory: ${students.length} students`);
   console.log(`Student accounts: ${created} created (password: ${DEMO_STUDENT_PASSWORD})`);
   console.log(`Free for live sign-up: ${withoutAccount.join(', ')}`);
-  console.log(`Printer: ${VIRTUAL_PRINTER.model}`);
+  console.log(`Printers: ${SHOP_PRINTERS.map((p) => `${p.name} ${p.model}`).join(', ')}`);
 }
 
 main()

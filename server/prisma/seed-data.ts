@@ -111,21 +111,51 @@ export function buildDirectory(): DirectoryStudent[] {
 }
 
 /**
- * HP Laser 108w (4ZB80A), from HP and retailer specs: 20 ppm A4 B&W, 150-sheet input tray,
- * manual duplex only, no colour. The 8 s paper reload is the demo's agreed estimate.
+ * The shop's three virtual printers, all A4 black & white. Figures from the makers' and
+ * retailers' spec sheets (docs/decisions.md). Paper reload (8 s) is the demo's agreed estimate;
+ * first-page-out time isn't modelled. Double-sided isn't offered yet, even on the Brother.
  */
-export const VIRTUAL_PRINTER = {
-  name: 'Shop printer',
-  model: 'HP Laser 108w',
-  bwPpm: 20,
-  colourPpm: null,
-  colourSupported: false,
-  duplexSupported: false,
-  handlingOverheadSeconds: 0,
-  paperCapacitySheets: 150,
-  paperRemainingSheets: 150,
-  paperReloadSeconds: 8,
-};
+export const SHOP_PRINTERS = [
+  {
+    code: 'hp-laser-108w',
+    name: 'Printer 1',
+    model: 'HP Laser 108w',
+    bwPpm: 20,
+    colourPpm: null,
+    colourSupported: false,
+    duplexSupported: false, // manual duplex only
+    handlingOverheadSeconds: 0,
+    paperCapacitySheets: 150,
+    paperRemainingSheets: 150,
+    paperReloadSeconds: 8,
+  },
+  {
+    code: 'brother-hl-l2440dw',
+    name: 'Printer 2',
+    model: 'Brother HL-L2440DW',
+    bwPpm: 30,
+    colourPpm: null,
+    colourSupported: false,
+    duplexSupported: true, // automatic duplex, not used by the demo yet
+    handlingOverheadSeconds: 0,
+    paperCapacitySheets: 250,
+    paperRemainingSheets: 250,
+    paperReloadSeconds: 8,
+  },
+  {
+    code: 'canon-lbp6030w',
+    name: 'Printer 3',
+    model: 'Canon imageCLASS LBP6030W',
+    bwPpm: 19,
+    colourPpm: null,
+    colourSupported: false,
+    duplexSupported: false,
+    handlingOverheadSeconds: 0,
+    paperCapacitySheets: 150,
+    paperRemainingSheets: 150,
+    paperReloadSeconds: 8,
+  },
+] as const;
 
 /** Placeholder demo rates (README §9), in paise. */
 export const PRICING_V1 = {
