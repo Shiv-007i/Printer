@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-const STEPS = ['Paid', 'In queue', 'Printing', 'Ready', 'Collected'] as const;
+const STEPS = ['Ordered', 'In queue', 'Printing', 'Ready', 'Collected'] as const;
 
 interface PickupSlipProps {
   token: string;
