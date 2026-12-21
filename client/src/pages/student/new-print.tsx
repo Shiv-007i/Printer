@@ -92,7 +92,13 @@ export function NewPrintPage() {
     );
   }
   if (pdf.status === 'error')
-    return <Problem title="Couldn't open your PDF for preview" action={removeButton} />;
+    return (
+      <Problem
+        title="Couldn't show the preview"
+        detail="Your PDF is still in your order. Reload the page to try again; if it keeps happening, remove it and upload it again."
+        action={removeButton}
+      />
+    );
 
   return (
     <PageShell>
