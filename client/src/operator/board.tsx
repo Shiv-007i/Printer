@@ -1,9 +1,28 @@
 import { DEMO_SPEEDS, type BoardJob, type BoardPrinter } from '@campusprint/shared';
-import { CircleAlert, LogOut, PackageCheck, Power, Printer, RefreshCw, Timer } from 'lucide-react';
+import {
+  CircleAlert,
+  ExternalLink,
+  LogOut,
+  PackageCheck,
+  Power,
+  Printer,
+  RefreshCw,
+  Timer,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatTime, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useBoard, useBoardAction, useOperator, useOperatorLogout } from './api';
+
+/**
+ * The student site that shares this board's printers and queue. The app runs as matching pairs
+ * (dev 5173 + 5174, Docker 8080 + 8081), each pair with its own database, so name the right one.
+ */
+const STUDENT_PORT: Record<string, string> = { '5174': '5173', '8081': '8080' };
+function studentSite() {
+  const port = STUDENT_PORT[window.location.port];
+  return port ? `${window.location.protocol}//${window.location.hostname}:${port}` : null;
+}
 
 const SPEED_LABELS: Record<number, string> = { 1: 'Real time', 5: '5×', 20: '20×' };
 
@@ -12,6 +31,7 @@ export function BoardPage() {
   const logout = useOperatorLogout();
   const { data: board, isError } = useBoard();
   const act = useBoardAction();
+  const studentUrl = studentSite();
   const empty = board?.printers.filter((p) => p.isOutOfPaper) ?? [];
 
   return (
@@ -78,6 +98,20 @@ export function BoardPage() {
             </div>
           )}
           <div className="flex items-center gap-2 max-sm:ml-auto">
+            {studentUrl && (
+              <a
+                href={studentUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm text-background/80 hover:bg-background/10 hover:text-background focus-visible:ring-[3px] focus-visible:ring-ring/60 focus-visible:outline-none"
+              >
+                Student site
+                <span className="font-semibold text-background max-sm:hidden">
+                  {studentUrl.replace(/^https?:\/\//, '')}
+                </span>
+                <ExternalLink className="size-4" aria-hidden />
+              </a>
+            )}
             <span className="text-sm text-background/80 max-md:hidden">{user?.name}</span>
             <Button
               variant="ghost"
