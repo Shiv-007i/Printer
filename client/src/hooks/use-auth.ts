@@ -1,6 +1,7 @@
 import type { MeResponse } from '@campusprint/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getMe, login, logout, signup } from '@/api/auth';
+import { clearBasket } from '@/lib/basket';
 
 const ME = ['me'] as const;
 
@@ -31,5 +32,11 @@ export function useSignup() {
 
 export function useLogout() {
   const setMe = useSetMe();
-  return useMutation({ mutationFn: logout, onSuccess: () => setMe({ user: null }) });
+  return useMutation({
+    mutationFn: logout,
+    onSuccess: () => {
+      clearBasket();
+      setMe({ user: null });
+    },
+  });
 }

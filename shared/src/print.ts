@@ -106,6 +106,43 @@ export function calculatePrice(input: PriceInput, rates: PricingRates): Price {
   };
 }
 
+/** Most PDFs in one order. Each is printed back to back as one job. */
+export const MAX_ORDER_FILES = 10;
+
+export interface OrderPrice {
+  /** Price of each PDF on its own, before the order's minimum charge. */
+  items: Omit<Price, 'amountPaise'>[];
+  billableUnits: number;
+  sheets: number;
+  subtotalPaise: number;
+  /** What the student pays: the subtotal, never less than one minimum charge per order. */
+  amountPaise: number;
+}
+
+/** Several PDFs in one order: each priced as usual, the minimum charge applied once overall. */
+export function calculateOrderPrice(items: PriceInput[], rates: PricingRates): OrderPrice {
+  if (items.length === 0) throw new RangeError('An order needs at least one PDF');
+  const priced = items.map((item) => {
+    const p = calculatePrice(item, rates);
+    return {
+      billableUnits: p.billableUnits,
+      sheets: p.sheets,
+      ratePaise: p.ratePaise,
+      subtotalPaise: p.subtotalPaise,
+    };
+  });
+  const sum = (key: 'billableUnits' | 'sheets' | 'subtotalPaise') =>
+    priced.reduce((total, p) => total + p[key], 0);
+  const subtotalPaise = sum('subtotalPaise');
+  return {
+    items: priced,
+    billableUnits: sum('billableUnits'),
+    sheets: sum('sheets'),
+    subtotalPaise,
+    amountPaise: Math.max(subtotalPaise, rates.minimumChargePaise),
+  };
+}
+
 /** ₹24.00 style, from integer paise. */
 export function formatRupees(paise: number): string {
   const rupees = Math.floor(paise / 100);

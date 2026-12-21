@@ -1,18 +1,22 @@
-import { calculatePrice, parsePageRange } from '@campusprint/shared';
+import { MAX_ORDER_FILES } from '@campusprint/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight, EyeOff, FileWarning, Palette } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
 import { getShopStatus } from '@/api/auth';
 import { ApiRequestError } from '@/api/client';
 import { getPricing, getUpload, uploadFileUrl } from '@/api/uploads';
 import { PageShell } from '@/components/app-header';
 import { PdfPage } from '@/components/pdf-page';
-import { PrintSettings, type PageMode } from '@/components/print-settings';
-import { PrintSummaryBar, PrintSummaryPanel, type SummaryValues } from '@/components/print-summary';
+import { OrderList } from '@/components/order-list';
+import { PrintSettings } from '@/components/print-settings';
+import { PrintSummaryBar, PrintSummaryPanel } from '@/components/print-summary';
 import { Button } from '@/components/ui/button';
 import { useElementWidth } from '@/hooks/use-element-width';
+import { useAuth } from '@/hooks/use-auth';
 import { usePdf } from '@/hooks/use-pdf';
+import { useBasket, type BasketItem } from '@/lib/basket';
+import { checkItem, summariseOrder } from '@/lib/order';
 import { cn } from '@/lib/utils';
 import type { PDFDocumentProxy } from '@/lib/pdf';
 
@@ -23,28 +27,71 @@ const formatSize = (bytes: number) =>
 
 export function NewPrintPage() {
   const { uploadId = '' } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const basket = useBasket(user?.id ?? '');
   const upload = useQuery({
     queryKey: ['upload', uploadId],
     queryFn: () => getUpload(uploadId),
     retry: false,
   });
-  const usable =
-    upload.data && (upload.data.upload.status === 'STAGED' || upload.data.upload.status === 'USED');
-  const pdf = usePdf(usable ? uploadFileUrl(uploadId) : null);
+  const info = upload.data?.upload;
+  const usable = info && (info.status === 'STAGED' || info.status === 'USED');
+  const item = basket.items.find((i) => i.uploadId === uploadId);
+  const pdf = usePdf(usable && item ? uploadFileUrl(uploadId) : null);
 
+  // A PDF joins the order the first time it's opened here. Only once: after it's removed it
+  // must stay out, even while this page is still on screen.
+  const { add } = basket;
+  const joined = useRef<string | null>(null);
+  useEffect(() => {
+    if (usable && info && user && joined.current !== info.id) {
+      joined.current = info.id;
+      add({ uploadId: info.id, name: info.originalFilename, pageCount: info.pageCount });
+    }
+  }, [usable, info, user, add]);
+
+  /** Takes a PDF out of the order and moves on to a neighbour, or home if it was the last. */
+  function remove(target: BasketItem) {
+    const index = basket.items.findIndex((i) => i.uploadId === target.uploadId);
+    const rest = basket.items.filter((i) => i.uploadId !== target.uploadId);
+    basket.remove(target.uploadId);
+    if (target.uploadId !== uploadId) return;
+    const next = rest[Math.min(index, rest.length - 1)];
+    void navigate(next ? `/new/${next.uploadId}` : '/', { replace: true });
+  }
+
+  const removeButton = item
+    ? { label: 'Remove it from the order', onClick: () => remove(item) }
+    : undefined;
   if (upload.isError) {
     const missing = upload.error instanceof ApiRequestError && upload.error.status === 404;
-    return <Problem title={missing ? "We couldn't find that PDF" : "Couldn't load your PDF"} />;
+    return (
+      <Problem
+        title={missing ? "We couldn't find that PDF" : "Couldn't load your PDF"}
+        action={removeButton}
+      />
+    );
   }
-  if (upload.data && !usable) {
+  if (info && !usable) {
     return (
       <Problem
         title="This upload has expired"
         detail="Uploads are kept for an hour. Upload the PDF again."
+        action={removeButton}
       />
     );
   }
-  if (pdf.status === 'error') return <Problem title="Couldn't open your PDF for preview" />;
+  if (usable && !item && basket.isFull) {
+    return (
+      <Problem
+        title={`Your order already has ${MAX_ORDER_FILES} PDFs`}
+        detail="Confirm this order first, or remove a PDF from it to make room."
+      />
+    );
+  }
+  if (pdf.status === 'error')
+    return <Problem title="Couldn't open your PDF for preview" action={removeButton} />;
 
   return (
     <PageShell>
@@ -54,14 +101,26 @@ export function NewPrintPage() {
           className="-ml-2 inline-flex items-center gap-1 rounded-md px-2 py-1 text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           <ArrowLeft className="size-4" aria-hidden />
-          Choose a different PDF
+          Home
         </Link>
-        {upload.data && pdf.status === 'ready' ? (
+        {info && item && pdf.status === 'ready' ? (
           <Editor
+            key={uploadId}
             pdf={pdf.pdf}
-            name={upload.data.upload.originalFilename}
-            pageCount={upload.data.upload.pageCount}
-            sizeBytes={upload.data.upload.sizeBytes}
+            item={item}
+            sizeBytes={info.sizeBytes}
+            items={basket.items}
+            isFull={basket.isFull}
+            onChange={(change) => basket.update(uploadId, change)}
+            onRemove={remove}
+            onAdded={(added) => {
+              basket.add({
+                uploadId: added.id,
+                name: added.originalFilename,
+                pageCount: added.pageCount,
+              });
+              void navigate(`/new/${added.id}`);
+            }}
           />
         ) : (
           <div role="status" className="mt-6 grid gap-4">
@@ -75,7 +134,15 @@ export function NewPrintPage() {
   );
 }
 
-function Problem({ title, detail }: { title: string; detail?: string }) {
+function Problem({
+  title,
+  detail,
+  action,
+}: {
+  title: string;
+  detail?: string;
+  action?: { label: string; onClick: () => void };
+}) {
   return (
     <PageShell>
       <main className="flex-1 pt-10 pb-16">
@@ -83,9 +150,16 @@ function Problem({ title, detail }: { title: string; detail?: string }) {
           <FileWarning className="mx-auto size-10 text-muted-foreground" aria-hidden />
           <h1 className="mt-3 text-xl font-bold">{title}</h1>
           <p className="mt-1 text-muted-foreground">{detail ?? 'Go back and upload it again.'}</p>
-          <Button asChild className="mt-6 h-11 px-5">
-            <Link to="/">Upload a PDF</Link>
-          </Button>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {action && (
+              <Button variant="outline" className="h-11 px-5" onClick={action.onClick}>
+                {action.label}
+              </Button>
+            )}
+            <Button asChild className="h-11 px-5">
+              <Link to="/">Upload a PDF</Link>
+            </Button>
+          </div>
         </div>
       </main>
     </PageShell>
@@ -94,15 +168,17 @@ function Problem({ title, detail }: { title: string; detail?: string }) {
 
 interface EditorProps {
   pdf: PDFDocumentProxy;
-  name: string;
-  pageCount: number;
+  item: BasketItem;
   sizeBytes: number;
+  items: BasketItem[];
+  isFull: boolean;
+  onChange: (change: Partial<Omit<BasketItem, 'uploadId'>>) => void;
+  onRemove: (item: BasketItem) => void;
+  onAdded: (upload: { id: string; originalFilename: string; pageCount: number }) => void;
 }
 
-function Editor({ pdf, name, pageCount, sizeBytes }: EditorProps) {
-  const [copies, setCopies] = useState(1);
-  const [pageMode, setPageMode] = useState<PageMode>('all');
-  const [pageRange, setPageRange] = useState('');
+function Editor({ pdf, item, sizeBytes, items, isFull, onChange, onRemove, onAdded }: EditorProps) {
+  const { name, pageCount, copies, pageMode, pageRange } = item;
   const [current, setCurrent] = useState(1);
   // Height ÷ width of the page on show, so landscape pages can be drawn wider.
   const [ratio, setRatio] = useState(841.89 / 595.28);
@@ -123,34 +199,11 @@ function Editor({ pdf, name, pageCount, sizeBytes }: EditorProps) {
   const maxCopies = shop?.limits.maxCopies ?? 50;
 
   // The same parser the server uses, so the preview always matches what gets printed.
-  // An empty "Choose pages" box still means every page, until something is typed.
-  const parsed = useMemo(
-    () => parsePageRange(pageMode === 'all' ? 'all' : pageRange, pageCount),
-    [pageMode, pageRange, pageCount],
-  );
-  const selected = useMemo(() => new Set(parsed.ok ? parsed.pages : []), [parsed]);
-
-  const summary: SummaryValues | null = parsed.ok
-    ? (() => {
-        const input = {
-          selectedPages: parsed.pages.length,
-          copies,
-          colourMode: 'BW',
-          sides: 'SINGLE',
-        } as const;
-        const price = pricing ? calculatePrice(input, pricing) : null;
-        return {
-          selectedPages: input.selectedPages,
-          copies,
-          sheets: price?.sheets ?? input.selectedPages * copies,
-          amountPaise: price?.amountPaise ?? null,
-        };
-      })()
-    : null;
-
-  const rangeError = pageMode === 'custom' && !parsed.ok ? parsed.message : undefined;
+  const check = useMemo(() => checkItem(item), [item]);
+  const selected = useMemo(() => new Set(check.ok ? check.pages : []), [check]);
+  const summary = summariseOrder(items, pricing);
+  const rangeError = pageMode === 'custom' && !check.ok ? check.message : undefined;
   const isPrinted = (n: number) => selected.has(n);
-  // Smaller on phones so the settings stay close; the thumbnails and arrows cover the rest.
   // Fit the page by height: short enough on phones that the settings stay close, and on wide
   // screens about one screen tall. Landscape pages come out wider for the same height.
   const maxHeight = window.innerWidth >= 1024 ? Math.max(480, window.innerHeight - 240) : 420;
@@ -269,24 +322,39 @@ function Editor({ pdf, name, pageCount, sizeBytes }: EditorProps) {
           aria-label="Print settings"
           className="order-3 rounded-xl bg-card p-5 sm:p-6 lg:sticky lg:top-4"
         >
-          <PrintSettings
-            copies={copies}
-            maxCopies={maxCopies}
-            onCopiesChange={setCopies}
-            pageMode={pageMode}
-            onPageModeChange={setPageMode}
-            pageRange={pageRange}
-            onPageRangeChange={setPageRange}
-            rangeError={rangeError}
-            pageCount={pageCount}
+          <OrderList
+            items={items}
+            currentId={item.uploadId}
+            price={summary?.ok ? summary.price : null}
+            isFull={isFull}
+            onRemove={onRemove}
+            onAdded={onAdded}
           />
+          <div className="mt-6 border-t pt-5">
+            {items.length > 1 && (
+              <p className="mb-4 text-sm text-muted-foreground">
+                Settings for <span className="font-medium break-all text-foreground">{name}</span>
+              </p>
+            )}
+            <PrintSettings
+              copies={copies}
+              maxCopies={maxCopies}
+              onCopiesChange={(copies) => onChange({ copies })}
+              pageMode={pageMode}
+              onPageModeChange={(pageMode) => onChange({ pageMode })}
+              pageRange={pageRange}
+              onPageRangeChange={(pageRange) => onChange({ pageRange })}
+              rangeError={rangeError}
+              pageCount={pageCount}
+            />
+          </div>
           <div className="mt-6 max-lg:hidden">
-            <PrintSummaryPanel values={summary} />
+            <PrintSummaryPanel summary={summary} />
           </div>
         </aside>
       </div>
 
-      <PrintSummaryBar values={summary} className="lg:hidden" />
+      <PrintSummaryBar summary={summary} className="lg:hidden" />
     </>
   );
 }

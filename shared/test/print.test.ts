@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calculateOrderPrice,
   calculatePrice,
   countSheets,
   formatRupees,
@@ -126,5 +127,43 @@ describe('formatRupees', () => {
     expect(formatRupees(200)).toBe('\u20B92.00');
     expect(formatRupees(2405)).toBe('\u20B924.05');
     expect(formatRupees(12345600)).toBe('\u20B91,23,456.00');
+  });
+});
+
+describe('calculateOrderPrice', () => {
+  const rates = {
+    basis: 'PER_SIDE',
+    bwRatePaise: 200,
+    colourRatePaise: 1000,
+    minimumChargePaise: 200,
+  } as const;
+  const bw = { colourMode: 'BW', sides: 'SINGLE' } as const;
+
+  it('adds up every PDF in the order', () => {
+    const p = calculateOrderPrice(
+      [
+        { ...bw, selectedPages: 3, copies: 2 },
+        { ...bw, selectedPages: 7, copies: 1 },
+      ],
+      rates,
+    );
+    expect(p).toMatchObject({
+      billableUnits: 13,
+      sheets: 13,
+      subtotalPaise: 2600,
+      amountPaise: 2600,
+    });
+    expect(p.items.map((i) => i.subtotalPaise)).toEqual([1200, 1400]);
+  });
+
+  it('applies the minimum charge once per order, not per PDF', () => {
+    const tiny = { ...bw, selectedPages: 1, copies: 1 };
+    const cheap = { ...rates, bwRatePaise: 50 };
+    expect(calculateOrderPrice([tiny, tiny], cheap).amountPaise).toBe(200);
+    expect(calculateOrderPrice([tiny, tiny, tiny, tiny, tiny], cheap).amountPaise).toBe(250);
+  });
+
+  it('refuses an empty order', () => {
+    expect(() => calculateOrderPrice([], rates)).toThrow(RangeError);
   });
 });

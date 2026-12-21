@@ -4,7 +4,8 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-export type PageMode = 'all' | 'custom';
+import type { PageMode } from '@/lib/basket';
+export type { PageMode };
 
 interface PrintSettingsProps {
   copies: number;

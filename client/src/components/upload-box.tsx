@@ -1,62 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
 import { FileUp, LoaderCircle } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { getShopStatus } from '@/api/auth';
-import { ApiRequestError } from '@/api/client';
-import { uploadPdf } from '@/api/uploads';
 import { Button } from '@/components/ui/button';
+import { useUploadPdf } from '@/hooks/use-upload-pdf';
 import { cn } from '@/lib/utils';
 
-type State =
-  { kind: 'idle'; error?: string } | { kind: 'uploading'; name: string; progress: number };
-
-/** Drop zone and file picker. Checks the obvious things here; the server checks everything. */
-export function UploadBox() {
+/** Drop zone and file picker on the home screen. Opens the preview once the PDF is in. */
+export function UploadBox({ addingToOrder = false }: { addingToOrder?: boolean }) {
   const navigate = useNavigate();
   const inputId = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const abort = useRef<() => void>(() => {});
-  const [state, setState] = useState<State>({ kind: 'idle' });
   const [dragging, setDragging] = useState(false);
-  const { data: shop } = useQuery({ queryKey: ['shop-status'], queryFn: getShopStatus });
-  const limits = shop?.limits ?? { maxUploadMb: 25, maxPdfPages: 300, maxCopies: 50 };
-
-  useEffect(() => () => abort.current(), []);
-
-  function start(file: File | undefined) {
-    if (!file) return;
-    const looksLikePdf =
-      file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    if (!looksLikePdf) {
-      return setState({
-        kind: 'idle',
-        error: `"${file.name}" isn't a PDF. Save or export it as a PDF first.`,
-      });
-    }
-    if (file.size > limits.maxUploadMb * 1024 * 1024) {
-      return setState({
-        kind: 'idle',
-        error: `"${file.name}" is over ${limits.maxUploadMb} MB. Choose a smaller PDF.`,
-      });
-    }
-    setState({ kind: 'uploading', name: file.name, progress: 0 });
-    const job = uploadPdf(file, (progress) =>
-      setState({ kind: 'uploading', name: file.name, progress }),
-    );
-    abort.current = job.abort;
-    job.promise.then(
-      (upload) => navigate(`/new/${upload.id}`),
-      (error: unknown) => {
-        if (error instanceof ApiRequestError && error.code === 'ABORTED')
-          return setState({ kind: 'idle' });
-        setState({
-          kind: 'idle',
-          error: error instanceof ApiRequestError ? error.message : 'The upload failed. Try again.',
-        });
-      },
-    );
-  }
+  const { state, start, cancel, limits } = useUploadPdf((upload) => navigate(`/new/${upload.id}`));
 
   if (state.kind === 'uploading') {
     const percent = Math.round(state.progress * 100);
@@ -86,7 +40,7 @@ export function UploadBox() {
             />
           </div>
           {!checking && (
-            <Button variant="ghost" className="mt-4" onClick={() => abort.current()}>
+            <Button variant="ghost" className="mt-4" onClick={cancel}>
               Cancel upload
             </Button>
           )}
@@ -118,15 +72,18 @@ export function UploadBox() {
         <div>
           <FileUp className="mx-auto size-10 text-primary" aria-hidden />
           <p className="mt-3 text-lg font-semibold">
-            <span className="max-sm:hidden">Drop your PDF here or </span>
-            <span className="text-primary underline underline-offset-4">choose a PDF</span>
+            <span className="max-sm:hidden">
+              {addingToOrder ? 'Drop another PDF here or ' : 'Drop your PDF here or '}
+            </span>
+            <span className="text-primary underline underline-offset-4">
+              {addingToOrder ? 'add another PDF' : 'choose a PDF'}
+            </span>
           </p>
           <p className="mt-1 text-muted-foreground">
             PDF only, up to {limits.maxUploadMb} MB and {limits.maxPdfPages} pages.
           </p>
         </div>
         <input
-          ref={input}
           id={inputId}
           type="file"
           accept="application/pdf,.pdf"

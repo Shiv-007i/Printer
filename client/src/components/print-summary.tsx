@@ -1,26 +1,28 @@
 import { formatRupees } from '@campusprint/shared';
 import { Button } from '@/components/ui/button';
+import type { OrderSummary } from '@/lib/order';
 import { cn } from '@/lib/utils';
-
-export interface SummaryValues {
-  selectedPages: number;
-  copies: number;
-  sheets: number;
-  amountPaise: number | null;
-}
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function SummaryText({ v }: { v: SummaryValues | null }) {
-  if (!v) return <p className="font-medium text-destructive">Fix the pages first.</p>;
+function SummaryText({ s }: { s: OrderSummary | null }) {
+  if (!s) return null;
+  if (!s.ok) {
+    return (
+      <div className="min-w-0">
+        <p className="font-semibold text-destructive">Fix the pages first</p>
+        <p className="truncate text-sm text-muted-foreground">in {s.fix.name}</p>
+      </div>
+    );
+  }
   return (
     <div>
       <p className="text-2xl font-extrabold tabular-nums">
-        {v.amountPaise === null ? '…' : formatRupees(v.amountPaise)}
+        {s.price ? formatRupees(s.price.amountPaise) : '…'}
       </p>
       <p className="text-sm text-muted-foreground">
-        {plural(v.selectedPages, 'page', 'pages')} × {plural(v.copies, 'copy', 'copies')} ·{' '}
-        {plural(v.sheets, 'sheet', 'sheets')}
+        {s.files > 1 && `${plural(s.files, 'PDF', 'PDFs')} · `}
+        {plural(s.pages, 'sheet', 'sheets')} in total
       </p>
     </div>
   );
@@ -29,10 +31,10 @@ function SummaryText({ v }: { v: SummaryValues | null }) {
 const CONTINUE_NOTE = 'Confirming orders opens in the next update.';
 
 /** In the settings panel on wide screens. */
-export function PrintSummaryPanel({ values }: { values: SummaryValues | null }) {
+export function PrintSummaryPanel({ summary }: { summary: OrderSummary | null }) {
   return (
     <div className="grid gap-4 border-t pt-5">
-      <SummaryText v={values} />
+      <SummaryText s={summary} />
       <Button className="h-12 text-base" disabled>
         Continue
       </Button>
@@ -43,10 +45,10 @@ export function PrintSummaryPanel({ values }: { values: SummaryValues | null }) 
 
 /** Pinned to the bottom of the screen on phones, so the price is always in view. */
 export function PrintSummaryBar({
-  values,
+  summary,
   className,
 }: {
-  values: SummaryValues | null;
+  summary: OrderSummary | null;
   className?: string;
 }) {
   return (
@@ -57,8 +59,8 @@ export function PrintSummaryBar({
       )}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-        <SummaryText v={values} />
-        <Button className="h-12 px-6 text-base" disabled aria-describedby="continue-note">
+        <SummaryText s={summary} />
+        <Button className="h-12 shrink-0 px-6 text-base" disabled aria-describedby="continue-note">
           Continue
         </Button>
       </div>
