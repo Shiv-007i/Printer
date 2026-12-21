@@ -27,6 +27,13 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss(), ...(operator ? [operatorPages()] : [])],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+    // The student and operator dev servers run side by side. With one shared cache, each rebuild
+    // of it broke the other's open pages ("504 Outdated Optimize Dep", "Failed to fetch
+    // dynamically imported module"), so each gets its own.
+    cacheDir: operator ? 'node_modules/.vite-operator' : 'node_modules/.vite',
+    // pdf.js is only reached through a lazily loaded page; prepare it at start-up instead of the
+    // first time someone opens a preview, which would otherwise rebuild the cache mid-session.
+    optimizeDeps: { include: operator ? [] : ['pdfjs-dist'] },
     server: {
       port: operator ? 5174 : 5173,
       strictPort: true,
