@@ -16,7 +16,11 @@ export function usePdf(url: string | null): PdfState {
     let active = true;
     task.promise.then(
       (pdf) => active && setLoaded({ url, pdf }),
-      () => active && setLoaded({ url, pdf: null }),
+      (error: unknown) => {
+        // Keep the real reason in the console; the page shows a plain message.
+        console.error('PDF preview failed:', error);
+        if (active) setLoaded({ url, pdf: null });
+      },
     );
     return () => {
       active = false;
