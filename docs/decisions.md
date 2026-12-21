@@ -66,4 +66,4 @@ Later, after the demo: payments, the operator dashboard, colour, double-sided.
 - **An expired or missing upload file returns 410 `FILE_GONE`.** Another student's upload returns 404, the same as one that doesn't exist.
 - **Password-protected PDFs** are detected with pdf-lib's `isEncrypted` after loading with `ignoreEncryption`, because its `EncryptedPDFError` can't be matched with `instanceof`.
 - **The preview is greyscale** (a CSS filter on the canvas) because all the shop printers are black & white only. Colour and double-sided controls are left out rather than shown disabled.
-- **The sample PDFs** in `server/prisma/sample-pdfs/` are generated fake coursework, not real student files.
+- **The test PDFs** in `test-pdfs/` are generated fake coursework, not real student files.

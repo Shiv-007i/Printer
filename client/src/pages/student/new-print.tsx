@@ -1,7 +1,7 @@
 import { calculatePrice, parsePageRange } from '@campusprint/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight, EyeOff, FileWarning, Palette } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { getShopStatus } from '@/api/auth';
 import { ApiRequestError } from '@/api/client';
@@ -104,6 +104,18 @@ function Editor({ pdf, name, pageCount, sizeBytes }: EditorProps) {
   const [pageMode, setPageMode] = useState<PageMode>('all');
   const [pageRange, setPageRange] = useState('');
   const [current, setCurrent] = useState(1);
+  // Height ÷ width of the page on show, so landscape pages can be drawn wider.
+  const [ratio, setRatio] = useState(841.89 / 595.28);
+  useEffect(() => {
+    let active = true;
+    void pdf.getPage(current).then((page) => {
+      const { width, height } = page.getViewport({ scale: 1 });
+      if (active) setRatio(height / width);
+    });
+    return () => {
+      active = false;
+    };
+  }, [pdf, current]);
   const [viewRef, viewWidth] = useElementWidth<HTMLDivElement>();
 
   const { data: shop } = useQuery({ queryKey: ['shop-status'], queryFn: getShopStatus });
@@ -139,7 +151,10 @@ function Editor({ pdf, name, pageCount, sizeBytes }: EditorProps) {
   const rangeError = pageMode === 'custom' && !parsed.ok ? parsed.message : undefined;
   const isPrinted = (n: number) => selected.has(n);
   // Smaller on phones so the settings stay close; the thumbnails and arrows cover the rest.
-  const pageWidth = Math.min(viewWidth, viewWidth < 640 ? 300 : 560);
+  // Fit the page by height: short enough on phones that the settings stay close, and on wide
+  // screens about one screen tall. Landscape pages come out wider for the same height.
+  const maxHeight = window.innerWidth >= 1024 ? Math.max(480, window.innerHeight - 240) : 420;
+  const pageWidth = Math.floor(Math.min(viewWidth, maxHeight / ratio));
 
   return (
     <>

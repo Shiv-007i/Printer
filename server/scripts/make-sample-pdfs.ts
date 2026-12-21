@@ -6,10 +6,10 @@ import { buildSamplePdf, type SampleDoc } from './sample-pdf.js';
 
 /**
  * Writes fake PDFs for trying the app by hand. Run with: npm run samples -w server
- *   prisma/sample-pdfs/              good files of different lengths and shapes
- *   prisma/sample-pdfs/should-fail/  files the upload must turn away, one per error message
+ *   test-pdfs/              five good files to upload and print, of different lengths and shapes
+ *   test-pdfs/should-fail/  files the upload must turn away, one per error message
  */
-const outDir = fileURLToPath(new URL('../prisma/sample-pdfs/', import.meta.url));
+const outDir = fileURLToPath(new URL('../../test-pdfs/', import.meta.url));
 const failDir = path.join(outDir, 'should-fail');
 
 const samples: (SampleDoc & { file: string })[] = [
@@ -32,23 +32,11 @@ const samples: (SampleDoc & { file: string })[] = [
     pages: 7,
   },
   {
-    file: 'maths-notes-unit-2.pdf',
-    title: 'Maths Notes: Unit 2',
-    subject: 'Engineering Mathematics',
-    pages: 12,
-  },
-  {
     file: 'circuit-diagrams-landscape.pdf',
     title: 'Circuit Diagrams',
     subject: 'Basic Electronics',
     pages: 5,
     landscape: true,
-  },
-  {
-    file: 'os-question-bank.pdf',
-    title: 'OS Question Bank',
-    subject: 'Operating Systems',
-    pages: 25,
   },
   {
     file: 'mini-project-report.pdf',
