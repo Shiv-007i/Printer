@@ -1,0 +1,61 @@
+import bcrypt from 'bcryptjs';
+import { prisma } from '../src/lib/prisma.js';
+import { buildDirectory, DEMO_STUDENT_PASSWORD, PRICING_V1, VIRTUAL_PRINTER } from './seed-data.js';
+
+/** Safe to run repeatedly: existing rows are updated, never duplicated. */
+async function main() {
+  const students = buildDirectory();
+
+  for (const s of students) {
+    const entry = { name: s.name, email: s.email, department: s.department };
+    await prisma.collegeDirectory.upsert({
+      where: { rollNumber: s.rollNumber },
+      create: { rollNumber: s.rollNumber, ...entry },
+      update: entry,
+    });
+  }
+
+  let created = 0;
+  for (const s of students.filter((s) => s.hasAccount)) {
+    const exists = await prisma.user.findUnique({ where: { rollNumber: s.rollNumber } });
+    if (exists) continue;
+    await prisma.user.create({
+      data: {
+        name: s.name,
+        email: s.email,
+        rollNumber: s.rollNumber,
+        role: 'STUDENT',
+        passwordHash: await bcrypt.hash(DEMO_STUDENT_PASSWORD, 10),
+      },
+    });
+    created++;
+  }
+
+  const printer = await prisma.printer.findFirst();
+  if (printer) {
+    await prisma.printer.update({ where: { id: printer.id }, data: VIRTUAL_PRINTER });
+  } else {
+    await prisma.printer.create({ data: VIRTUAL_PRINTER });
+  }
+
+  await prisma.pricingConfig.upsert({
+    where: { version: PRICING_V1.version },
+    create: PRICING_V1,
+    update: PRICING_V1,
+  });
+
+  await prisma.shopSettings.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} });
+
+  const withoutAccount = students.filter((s) => !s.hasAccount).map((s) => s.rollNumber);
+  console.log(`College directory: ${students.length} students`);
+  console.log(`Student accounts: ${created} created (password: ${DEMO_STUDENT_PASSWORD})`);
+  console.log(`Free for live sign-up: ${withoutAccount.join(', ')}`);
+  console.log(`Printer: ${VIRTUAL_PRINTER.model}`);
+}
+
+main()
+  .catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

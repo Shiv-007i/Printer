@@ -14,11 +14,16 @@ export class ApiRequestError extends Error {
 /** Fetches JSON and checks it against a shared schema, so UI code never sees unvalidated data. */
 export async function apiFetch<T>(
   path: string,
-  schema: z.ZodType<T>,
+  schema: z.ZodType<T> | null,
   init?: RequestInit,
 ): Promise<T> {
-  const res = await fetch(path, { credentials: 'same-origin', ...init });
-  const body: unknown = await res.json().catch(() => null);
+  let res: Response;
+  try {
+    res = await fetch(path, { credentials: 'same-origin', ...init });
+  } catch {
+    throw new ApiRequestError(0, 'UNREACHABLE', "Can't reach CampusPrint. Check your connection.");
+  }
+  const body: unknown = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const parsed = apiErrorSchema.safeParse(body);
     if (parsed.success) {
@@ -26,7 +31,15 @@ export async function apiFetch<T>(
     }
     throw new ApiRequestError(res.status, 'UNREACHABLE', "Can't reach CampusPrint right now.");
   }
-  return schema.parse(body);
+  return schema ? schema.parse(body) : (undefined as T);
+}
+
+export function apiPost<T>(path: string, schema: z.ZodType<T> | null, body?: unknown) {
+  return apiFetch(path, schema, {
+    method: 'POST',
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
 }
 
 export const getHealth = () => apiFetch('/api/health', healthSchema);

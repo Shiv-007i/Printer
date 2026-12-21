@@ -3,3 +3,4 @@ storage
 package-lock.json
 README.md
 CLAUDE.md
+server/src/generated

@@ -1,13 +1,6 @@
-import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import './load-env.js';
 import { createApp } from './app.js';
-import { parseConfig } from './config.js';
-
-// One .env at the repo root serves every workspace. Hosts that set real env vars have no file.
-const envFile = fileURLToPath(new URL('../../.env', import.meta.url));
-if (existsSync(envFile)) process.loadEnvFile(envFile);
-
-const config = parseConfig(process.env);
+import { config } from './config.js';
 
 const server = createApp().listen(config.PORT, (error) => {
   if (error) throw error;

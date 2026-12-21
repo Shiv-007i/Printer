@@ -1,3 +1,4 @@
+import './load-env.js';
 import { z } from 'zod';
 
 const positiveInt = z.coerce.number().int().positive();
@@ -46,3 +47,6 @@ export function parseConfig(env: NodeJS.ProcessEnv): Config {
     `Invalid environment. Copy .env.example to .env and check:\n${problems.join('\n')}`,
   );
 }
+
+/** Parsed once at startup; importing this module fails fast on a bad environment. */
+export const config: Config = parseConfig(process.env);

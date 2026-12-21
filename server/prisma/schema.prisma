@@ -1,0 +1,238 @@
+// CampusPrint data model (README §12, narrowed by "Demo scope" in docs/decisions.md).
+// Raw SQL in the first migration adds what Prisma can't express:
+// the queue_seq and job_ref_seq sequences and the one-PRINTING-job-per-printer index.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  OPERATOR // reserved for the shop-staff side, added after the demo
+}
+
+enum UploadStatus {
+  STAGED
+  USED
+  EXPIRED
+  DELETED
+}
+
+enum ColourMode {
+  BW
+  COLOUR
+}
+
+enum Sides {
+  SINGLE
+  DOUBLE
+}
+
+enum PricingBasis {
+  PER_SIDE
+  PER_SHEET
+}
+
+enum JobStatus {
+  QUEUED
+  PRINTING
+  READY
+  COLLECTED
+  ON_HOLD
+  FAILED
+  CANCELLED
+}
+
+/// Stand-in for the college's student records (README §4.4).
+model CollegeDirectory {
+  rollNumber String   @id @map("roll_number")
+  name       String
+  email      String   @unique
+  department String
+  user       User?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("college_directory")
+}
+
+model User {
+  id           String            @id @default(uuid()) @db.Uuid
+  name         String
+  email        String            @unique
+  passwordHash String            @map("password_hash")
+  rollNumber   String?           @unique @map("roll_number")
+  directory    CollegeDirectory? @relation(fields: [rollNumber], references: [rollNumber])
+  role         Role              @default(STUDENT)
+  uploads      Upload[]
+  quotes       Quote[]
+  jobs         PrintJob[]
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Printer {
+  id                      String     @id @default(uuid()) @db.Uuid
+  name                    String
+  model                   String
+  bwPpm                   Int        @map("bw_ppm")
+  colourPpm               Int?       @map("colour_ppm")
+  colourSupported         Boolean    @map("colour_supported")
+  duplexSupported         Boolean    @map("duplex_supported")
+  duplexMultiplier        Decimal    @default(1.3) @map("duplex_multiplier") @db.Decimal(4, 2)
+  handlingOverheadSeconds Int        @map("handling_overhead_seconds")
+  /// Sheets the input tray holds when full.
+  paperCapacitySheets     Int        @map("paper_capacity_sheets")
+  /// Sheets left in the tray right now; the virtual printer counts this down.
+  paperRemainingSheets    Int        @map("paper_remaining_sheets")
+  /// Pause while the tray is refilled.
+  paperReloadSeconds      Int        @map("paper_reload_seconds")
+  isPaused                Boolean    @default(false) @map("is_paused")
+  jobs                    PrintJob[]
+  createdAt               DateTime   @default(now()) @map("created_at")
+  updatedAt               DateTime   @updatedAt @map("updated_at")
+
+  @@map("printers")
+}
+
+/// Single row.
+model ShopSettings {
+  id            Int      @id @default(1)
+  isOpen        Boolean  @default(true) @map("is_open")
+  closedMessage String?  @map("closed_message")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("shop_settings")
+}
+
+model PricingConfig {
+  id                 String       @id @default(uuid()) @db.Uuid
+  version            Int          @unique
+  basis              PricingBasis @default(PER_SIDE)
+  bwRatePaise        Int          @map("bw_rate_paise")
+  colourRatePaise    Int          @map("colour_rate_paise")
+  minimumChargePaise Int          @map("minimum_charge_paise")
+  isActive           Boolean      @default(false) @map("is_active")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  @@map("pricing_config")
+}
+
+model Upload {
+  id               String       @id @default(uuid()) @db.Uuid
+  userId           String       @map("user_id") @db.Uuid
+  user             User         @relation(fields: [userId], references: [id])
+  originalFilename String       @map("original_filename")
+  storageKey       String       @unique @map("storage_key")
+  sizeBytes        Int          @map("size_bytes")
+  pageCount        Int          @map("page_count")
+  status           UploadStatus @default(STAGED)
+  expiresAt        DateTime     @map("expires_at")
+  quotes           Quote[]
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("uploads")
+}
+
+model Quote {
+  id              String     @id @default(uuid()) @db.Uuid
+  userId          String     @map("user_id") @db.Uuid
+  user            User       @relation(fields: [userId], references: [id])
+  uploadId        String     @map("upload_id") @db.Uuid
+  upload          Upload     @relation(fields: [uploadId], references: [id])
+  /// Selected 1-based page numbers, in print order.
+  pageList        Int[]      @map("page_list")
+  copies          Int
+  colourMode      ColourMode @map("colour_mode")
+  sides           Sides
+  selectedPages   Int        @map("selected_pages")
+  billableUnits   Int        @map("billable_units")
+  sheets          Int
+  amountPaise     Int        @map("amount_paise")
+  pricingVersion  Int        @map("pricing_version")
+  finalStorageKey String?    @map("final_storage_key")
+  etaMinSeconds   Int?       @map("eta_min_seconds")
+  etaMaxSeconds   Int?       @map("eta_max_seconds")
+  expiresAt       DateTime   @map("expires_at")
+  job             PrintJob?
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("quotes")
+}
+
+model PrintJob {
+  id                      String       @id @default(uuid()) @db.Uuid
+  userId                  String       @map("user_id") @db.Uuid
+  user                    User         @relation(fields: [userId], references: [id])
+  /// One job per quote: confirming the same order twice can never queue it twice.
+  quoteId                 String       @unique @map("quote_id") @db.Uuid
+  quote                   Quote        @relation(fields: [quoteId], references: [id])
+  printerId               String       @map("printer_id") @db.Uuid
+  printer                 Printer      @relation(fields: [printerId], references: [id])
+  /// Non-secret reference shown to people, e.g. CP-0142.
+  jobReference            String       @unique @default(dbgenerated("('CP-'::text || lpad((nextval('job_ref_seq'::regclass))::text, 4, '0'::text))")) @map("job_reference")
+  pickupToken             String       @unique @map("pickup_token")
+  /// Queue order: nextval('queue_seq'), taken inside the transaction that creates the job.
+  queueSequence           BigInt       @unique @map("queue_sequence")
+  queueEnteredAt          DateTime     @default(now()) @map("queue_entered_at")
+  status                  JobStatus    @default(QUEUED)
+  holdReason              String?      @map("hold_reason")
+  studentMessage          String?      @map("student_message")
+  staffNote               String?      @map("staff_note")
+  finalStorageKey         String?      @map("final_storage_key")
+  selectedPages           Int          @map("selected_pages")
+  copies                  Int
+  colourMode              ColourMode   @map("colour_mode")
+  sides                   Sides
+  estimatedServiceSeconds Int          @map("estimated_service_seconds")
+  startedAt               DateTime?    @map("started_at")
+  readyAt                 DateTime?    @map("ready_at")
+  collectedAt             DateTime?    @map("collected_at")
+  auditEvents             AuditEvent[]
+  createdAt               DateTime     @default(now()) @map("created_at")
+  updatedAt               DateTime     @updatedAt @map("updated_at")
+
+  @@index([printerId, status, queueSequence])
+  @@index([userId])
+  @@map("print_jobs")
+}
+
+model AuditEvent {
+  id          String     @id @default(uuid()) @db.Uuid
+  jobId       String?    @map("job_id") @db.Uuid
+  job         PrintJob?  @relation(fields: [jobId], references: [id])
+  /// Null when the system (e.g. the virtual printer) acted.
+  actorUserId String?    @map("actor_user_id") @db.Uuid
+  type        String
+  fromStatus  JobStatus? @map("from_status")
+  toStatus    JobStatus? @map("to_status")
+  reason      String?
+  meta        Json?
+  createdAt   DateTime   @default(now()) @map("created_at")
+
+  @@index([jobId])
+  @@map("audit_events")
+}
+
+/// Login sessions, managed by connect-pg-simple (its standard table layout).
+model Session {
+  sid    String   @id @db.VarChar
+  sess   Json     @db.Json
+  expire DateTime @db.Timestamp(6)
+
+  @@index([expire], map: "IDX_session_expire")
+  @@map("session")
+}

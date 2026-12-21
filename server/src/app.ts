@@ -1,16 +1,25 @@
 import express from 'express';
+import { config } from './config.js';
 import { errorHandler, notFound } from './middleware/errors.js';
+import { sessionMiddleware } from './middleware/session.js';
+import { authRouter } from './modules/auth/routes.js';
 import { healthRouter } from './modules/health/routes.js';
+import { shopRouter } from './modules/shop/routes.js';
 
 /** Builds the app without listening, so tests can drive it directly. */
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  // Behind the host's HTTPS proxy in production; needed for secure cookies and rate limits.
+  if (config.NODE_ENV === 'production') app.set('trust proxy', 1);
 
-  // Phase 4: the payment webhook needs the raw body, so mount it above express.json().
+  // Later: the payment webhook needs the raw body, so mount it above express.json().
   app.use(express.json({ limit: '100kb' }));
+  app.use(sessionMiddleware);
 
   app.use('/api/health', healthRouter);
+  app.use('/api/auth', authRouter);
+  app.use('/api/shop', shopRouter);
 
   app.use(notFound);
   app.use(errorHandler);

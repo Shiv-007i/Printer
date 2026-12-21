@@ -1,6 +1,6 @@
 # CLAUDE.md — CampusPrint
 
-The full product spec is **README.md**. Read it before every phase and treat it as the source of truth.
+The full product spec is **README.md**. Read it before every phase and treat it as the source of truth, except where the “Demo scope” section of `docs/decisions.md` narrows it.
 
 ## Working rules
 - Build one phase at a time (README §17). Start with Phase 0. Stop at the end of each phase and report (README §18).
@@ -28,7 +28,10 @@ The full product spec is **README.md**. Read it before every phase and treat it 
 - `docker compose up -d` — start Postgres (dev + test)
 - `npm install` — install all workspaces
 - `npm run dev` — run client + server
-- `npm run db:migrate` / `npm run db:seed` — database setup (from Phase 1)
+- `npm run db:deploy` then `npm run db:seed` — apply migrations and load the 80 demo students (safe to re-run)
+- `npm run db:migrate` — only when creating a new migration (`prisma migrate dev`)
+- `npm run db:reset` — wipe the dev database and re-seed
+- Demo logins: `22cs001@xyzcollege.edu.in` … `22ce020@xyzcollege.edu.in`, password `student123`; 10 roll numbers are left for live sign-up (see the seed output)
 - `npm test` — run all tests
 - `npm run lint` / `npm run format` — ESLint + Prettier
 - `npm run typecheck` / `npm run build` — type checks; production client build
