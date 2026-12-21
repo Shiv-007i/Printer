@@ -32,6 +32,7 @@ The full product spec is **README.md**. Read it before every phase and treat it 
 - `npm run db:migrate` — only when creating a new migration (`prisma migrate dev`)
 - `npm run db:reset` — wipe the dev database and re-seed
 - Demo logins: `22cs001@xyzcollege.edu.in` … `22ce020@xyzcollege.edu.in`, password `student123`; 10 roll numbers are left for live sign-up (see the seed output)
+- `npm run samples -w server` — rebuild the fake test PDFs: `server/prisma/sample-pdfs/` (1 to 48 pages, one landscape) and `sample-pdfs/should-fail/` (one per upload error)
 - `npm test` — run all tests
 - `npm run lint` / `npm run format` — ESLint + Prettier
 - `npm run typecheck` / `npm run build` — type checks; production client build

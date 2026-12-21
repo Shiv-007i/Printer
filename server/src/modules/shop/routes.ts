@@ -1,5 +1,6 @@
 import type { ShopStatus } from '@campusprint/shared';
 import { Router } from 'express';
+import { config } from '../../config.js';
 import { prisma } from '../../lib/prisma.js';
 
 export const shopRouter = Router();
@@ -31,5 +32,10 @@ shopRouter.get('/status', async (_req, res) => {
           paperCapacitySheets: printer.paperCapacitySheets,
         }
       : null,
+    limits: {
+      maxUploadMb: config.MAX_UPLOAD_MB,
+      maxPdfPages: config.MAX_PDF_PAGES,
+      maxCopies: config.MAX_COPIES,
+    },
   } satisfies ShopStatus);
 });

@@ -70,5 +70,38 @@ export const shopStatusSchema = z.object({
       paperCapacitySheets: z.number().int(),
     })
     .nullable(),
+  limits: z.object({
+    maxUploadMb: z.number().int(),
+    maxPdfPages: z.number().int(),
+    maxCopies: z.number().int(),
+  }),
 });
 export type ShopStatus = z.infer<typeof shopStatusSchema>;
+
+// ---- Printing ----
+
+export * from './print.js';
+
+export const colourModeSchema = z.enum(['BW', 'COLOUR']);
+export const sidesSchema = z.enum(['SINGLE', 'DOUBLE']);
+
+export const pricingSchema = z.object({
+  version: z.number().int(),
+  basis: z.enum(['PER_SIDE', 'PER_SHEET']),
+  bwRatePaise: z.number().int(),
+  colourRatePaise: z.number().int(),
+  minimumChargePaise: z.number().int(),
+});
+export type Pricing = z.infer<typeof pricingSchema>;
+
+export const uploadSchema = z.object({
+  id: z.string(),
+  originalFilename: z.string(),
+  sizeBytes: z.number().int(),
+  pageCount: z.number().int(),
+  status: z.enum(['STAGED', 'USED', 'EXPIRED', 'DELETED']),
+  expiresAt: z.string(),
+});
+export type Upload = z.infer<typeof uploadSchema>;
+
+export const uploadResponseSchema = z.object({ upload: uploadSchema });

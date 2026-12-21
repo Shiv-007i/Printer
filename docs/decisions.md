@@ -50,3 +50,14 @@ Later, after the demo: payments, the operator dashboard, colour, double-sided.
 - **Tests and setup use `prisma migrate deploy`.** `migrate dev` stalled after applying the first migration in this environment, so use it only when creating new migrations.
 - **`GET /api/auth/me` returns `{ user: null }` when signed out**, not 401. Being signed out is a normal answer there.
 - **CSRF:** the session cookie is `SameSite=Lax` and the API only accepts JSON bodies, so another site can't post forms to it with a student's session.
+
+## Phase 2 — Upload and preview
+
+- **`GET /api/pricing` comes in now** (public, read-only) so the preview can show a price estimate. The client's figure is for display only; the server recalculates the price itself when an order is confirmed in Phase 3.
+- **Shop status includes `limits`** (`maxUploadMb`, `maxPdfPages`, `maxCopies`), so the browser's pre-checks match the server's settings instead of hard-coding them.
+- **Page ranges keep the order written and reject repeats** ("Page 3 is listed more than once.") rather than quietly merging them. The same parser (`shared/src/print.ts`) runs in the browser and on the server.
+- **An empty "Choose pages" box means all pages** until something is typed, so picking that option doesn't flash an error.
+- **An expired or missing upload file returns 410 `FILE_GONE`.** Another student's upload returns 404, the same as one that doesn't exist.
+- **Password-protected PDFs** are detected with pdf-lib's `isEncrypted` after loading with `ignoreEncryption`, because its `EncryptedPDFError` can't be matched with `instanceof`.
+- **The preview is greyscale** (a CSS filter on the canvas) because the HP Laser 108w prints black & white only. Colour and double-sided controls are left out rather than shown disabled.
+- **The sample PDFs** in `server/prisma/sample-pdfs/` are generated fake coursework, not real student files.
