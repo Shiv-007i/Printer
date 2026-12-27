@@ -40,7 +40,9 @@ if ($LASTEXITCODE -ne 0) { throw 'docker compose failed.' }
 function Get-Link([string]$service) {
   $deadline = (Get-Date).AddSeconds(60)
   do {
-    $log = docker @compose logs --no-log-prefix $service 2>&1 | Out-String
+    # Only the current run: Docker keeps the log across restarts, with dead links from earlier runs.
+    $since = docker inspect -f '{{.State.StartedAt}}' (docker @compose ps -aq $service)
+    $log = docker @compose logs --no-log-prefix --since $since $service 2>&1 | Out-String
     $found = [regex]::Matches($log, 'https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com')
     if ($found.Count -gt 0) { return $found[$found.Count - 1].Value }
     Start-Sleep -Seconds 2
