@@ -5,7 +5,8 @@
 # it prints the links again (they are new if the link containers had to start over).
 param([switch]$Stop)
 
-$ErrorActionPreference = 'Stop'
+# Not 'Stop': PowerShell 5.1 would then crash on docker's stderr when Docker is off, before we can start it.
+$ErrorActionPreference = 'Continue'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $compose = @('compose', '--profile', 'app', '--profile', 'share')
 
@@ -16,18 +17,36 @@ if ($Stop) {
 }
 
 # 1. Docker Desktop must be running.
-docker info *> $null
-if ($LASTEXITCODE -ne 0) {
-  $desktop = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
-  if (-not (Test-Path $desktop)) { throw 'Docker Desktop is not installed.' }
+# `docker info` hangs forever if Docker crashed while starting, so give each check a time limit.
+function Test-Docker {
+  $check = Start-Process docker 'info' -WindowStyle Hidden -PassThru
+  $null = $check.Handle # without this, PowerShell 5.1 loses the exit code
+  if (-not $check.WaitForExit(20000)) { $check.Kill(); return $false }
+  return $check.ExitCode -eq 0
+}
+
+if (-not (Test-Docker)) {
+  # Installed for this user only, or for everyone.
+  $desktop = "$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe",
+    "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe" | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if (-not $desktop) { throw 'Docker Desktop is not installed.' }
+  # After an unclean shutdown Docker can't replace its old socket files and crashes on start. They can't
+  # be deleted either, so move their folders aside; Docker makes new ones. No images or databases are in them.
+  if (-not (Get-Process 'com.docker.backend', 'Docker Desktop' -ErrorAction SilentlyContinue)) {
+    foreach ($dir in "$env:LOCALAPPDATA\Docker\run", "$env:LOCALAPPDATA\docker-secrets-engine") {
+      if (-not (Test-Path $dir)) { continue }
+      Rename-Item $dir "$(Split-Path $dir -Leaf).stale-$(Get-Date -Format yyyyMMdd-HHmmss)"
+      New-Item -ItemType Directory $dir | Out-Null
+    }
+  }
   Write-Host 'Starting Docker Desktop...'
   Start-Process $desktop
   $deadline = (Get-Date).AddMinutes(3)
   do {
     Start-Sleep -Seconds 3
-    docker info *> $null
-  } until ($LASTEXITCODE -eq 0 -or (Get-Date) -gt $deadline)
-  if ($LASTEXITCODE -ne 0) { throw 'Docker Desktop did not start within 3 minutes.' }
+    $up = Test-Docker
+  } until ($up -or (Get-Date) -gt $deadline)
+  if (-not $up) { throw 'Docker Desktop did not start within 3 minutes. Quit it from the system tray and run this again.' }
 }
 
 # 2. The app (student site, shop counter, server, database) and the two link containers.
