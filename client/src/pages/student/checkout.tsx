@@ -85,9 +85,9 @@ export function CheckoutPage() {
         {!q ? (
           <div className="mt-8 h-80 animate-pulse rounded-xl bg-secondary motion-reduce:animate-none" />
         ) : (
-          <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10">
-            <div className="grid gap-8">
-              <fieldset>
+          <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
+              <fieldset className="min-w-0">
                 <legend className="text-lg font-bold">Where should it print?</legend>
                 <p className="mt-1 text-muted-foreground">
                   Times are estimates and update as the printers work.
@@ -122,7 +122,7 @@ export function CheckoutPage() {
                           {plural(i.sheets, 'sheet', 'sheets')}
                         </p>
                       </div>
-                      <p className="shrink-0 tabular-nums">{formatRupees(i.subtotalPaise)}</p>
+                      <p className="shrink-0">{formatRupees(i.subtotalPaise)}</p>
                     </li>
                   ))}
                 </ul>
@@ -146,12 +146,12 @@ export function CheckoutPage() {
                 <dl className="grid gap-1 text-sm text-muted-foreground max-lg:hidden">
                   <div className="flex justify-between">
                     <dt>{plural(q.sheets, 'sheet', 'sheets')}</dt>
-                    <dd className="tabular-nums">{formatRupees(q.subtotalPaise)}</dd>
+                    <dd>{formatRupees(q.subtotalPaise)}</dd>
                   </div>
                   {q.amountPaise > q.subtotalPaise && (
                     <div className="flex justify-between">
                       <dt>Minimum charge</dt>
-                      <dd className="tabular-nums">{formatRupees(q.minimumChargePaise)}</dd>
+                      <dd>{formatRupees(q.minimumChargePaise)}</dd>
                     </div>
                   )}
                   {selected && (

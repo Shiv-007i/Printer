@@ -44,7 +44,7 @@ async function activePricing() {
 /** When an order of this size would be ready on each choice of printer, if placed now. */
 export async function printerOptions(sheets: number): Promise<PrinterOption[]> {
   const { printers, sim, queue, speed } = await loadQueueState();
-  const choices = [null, ...printers];
+  const choices = [null, ...printers.toSorted((a, b) => a.name.localeCompare(b.name))];
   // When a printer finishes everything it has now: its current job plus queued jobs that asked for it.
   const freeIn = (id: string) => {
     const s = sim.find((x) => x.id === id)!;

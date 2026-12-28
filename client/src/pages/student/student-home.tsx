@@ -16,7 +16,7 @@ export function StudentHome({ user }: { user: PublicUser }) {
 
   return (
     <PageShell>
-      <main className="grid flex-1 content-start gap-8 pt-4 pb-16 lg:grid-cols-[1.4fr_1fr] lg:gap-12 lg:pt-10">
+      <main className="grid flex-1 grid-cols-[minmax(0,1fr)] content-start gap-8 pt-4 pb-16 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-12 lg:pt-10">
         <div className="min-w-0">
           <h1 className="text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl">
             <RiseText>{`Hi ${firstName}`}</RiseText>

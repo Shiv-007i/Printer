@@ -1,7 +1,7 @@
 import { loginSchema, signupSchema, type MeResponse, type PublicUser } from '@campusprint/shared';
 import bcrypt from 'bcryptjs';
 import { Router, type Request } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit, type Options } from 'express-rate-limit';
 import { Prisma } from '../../generated/prisma/client.js';
 import { prisma } from '../../lib/prisma.js';
 import { loadUser, type AuthUser } from '../../middleware/auth.js';
@@ -35,9 +35,8 @@ export async function startSession(req: Request, userId: string) {
   );
 }
 
-export const loginLimiter = rateLimit({
+const loginLimit = {
   windowMs: 15 * 60 * 1000,
-  limit: 10,
   skipSuccessfulRequests: true,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
@@ -48,7 +47,24 @@ export const loginLimiter = rateLimit({
       'Too many login attempts. Wait a few minutes and try again.',
     );
   },
-});
+} satisfies Partial<Options>;
+
+/**
+ * Failed logins are limited per account, not only per address: a whole class on one Wi-Fi shares an
+ * address, and logins count until they succeed, so ten students at once locked everyone out. The
+ * wider limit still stops someone trying one password on many accounts.
+ */
+export const loginLimiter = [
+  rateLimit({ ...loginLimit, limit: 100 }),
+  rateLimit({
+    ...loginLimit,
+    limit: 10,
+    keyGenerator: (req) => {
+      const email = (req.body as { email?: unknown } | undefined)?.email;
+      return `${ipKeyGenerator(req.ip ?? '')}|${String(email).trim().toLowerCase()}`;
+    },
+  }),
+];
 
 authRouter.post('/signup', async (req, res) => {
   const input = parseBody(signupSchema, req);
@@ -90,7 +106,7 @@ authRouter.post('/signup', async (req, res) => {
   res.status(201).json({ user: toPublic(user) } satisfies MeResponse);
 });
 
-authRouter.post('/login', loginLimiter, async (req, res) => {
+authRouter.post('/login', ...loginLimiter, async (req, res) => {
   const input = parseBody(loginSchema, req);
   const user = await prisma.user.findUnique({ where: { email: input.email } });
   const ok = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_HASH);

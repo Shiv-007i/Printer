@@ -108,3 +108,10 @@ The student asked for the shop-staff side now, as a separate website, in sync wi
 - **New dependency: `three`** (README §3 didn't list it). It loads on demand, only for signed-out visitors on the landing page.
 - **Without WebGL** the page still works and shows the HTML pickup slip. With "reduce motion" the picture stands still and changes in steps.
 - The working screens (upload, preview, checkout, counter) keep their layout. Only titles and lists got a short entrance.
+
+## Fixes from the pre-showcase test (29 Dec 2026)
+
+- **Failed logins are limited per account (10 in 15 min), with a wider limit of 100 per address.** A class on one Wi-Fi shares an address, and logins count until they succeed, so 12 students logging in together were refused.
+- **React Query runs with `networkMode: 'always'`**, because the site is often served from the same laptop or Wi-Fi with no internet.
+- **pdf.js uses its legacy build**, so the preview works on older phones.
+- The checkout lists printers by name, like the counter. Times on other days show the date.

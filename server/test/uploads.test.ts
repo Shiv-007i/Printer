@@ -47,6 +47,11 @@ describe('POST /api/uploads', () => {
     expect(storageRoot.includes(path.join('client', 'public'))).toBe(false);
   });
 
+  it('keeps a file name in Hindi', async () => {
+    const res = await upload(await student(1), await makePdf(1), 'भौतिकी नोट्स.pdf');
+    expect(uploadResponseSchema.parse(res.body).upload.originalFilename).toBe('भौतिकी नोट्स.pdf');
+  });
+
   it('requires a signed-in student', async () => {
     const res = await request(app)
       .post('/api/uploads')

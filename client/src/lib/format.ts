@@ -18,6 +18,10 @@ export function ordinal(n: number): string {
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** "2:41 pm" for a time today. */
-export const formatTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+/** "2:41 pm" for a time today, "27 Dec, 2:41 pm" for any other day. */
+export function formatTime(iso: string): string {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  if (date.toDateString() === new Date().toDateString()) return time;
+  return `${date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${time}`;
+}

@@ -2,7 +2,7 @@ import './index.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { RequireStudent } from '@/components/require-student';
 import { reloadOnce, RouteError } from '@/components/route-error';
 import { HomePage } from '@/pages/home';
@@ -10,7 +10,14 @@ import { LoginPage } from '@/pages/login';
 import { SignupPage } from '@/pages/signup';
 import { MyPrintsPage } from '@/pages/student/my-prints';
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
+// 'always': the site often runs on this laptop or its Wi-Fi with no internet. By default React Query
+// would hold every click and refresh back while the browser says it is offline.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: 1, networkMode: 'always' },
+    mutations: { networkMode: 'always' },
+  },
+});
 // A built page file that no longer exists (the site was rebuilt while this tab was open).
 window.addEventListener('vite:preloadError', (event) => {
   if (reloadOnce()) event.preventDefault();
@@ -23,6 +30,7 @@ const router = createBrowserRouter([
       { path: '/', element: <HomePage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/signup', element: <SignupPage /> },
+      { path: '*', element: <Navigate to="/" replace /> },
       {
         element: <RequireStudent />,
         children: [

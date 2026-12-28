@@ -16,6 +16,8 @@ uploadsRouter.use(requireAuth, requireRole('STUDENT'));
 
 const receive = multer({
   storage: multer.memoryStorage(),
+  // Browsers send file names as UTF-8; the default (latin1) garbles names like हिंदी.pdf.
+  defParamCharset: 'utf8',
   limits: { fileSize: config.MAX_UPLOAD_MB * 1024 * 1024, files: 1, fields: 0, parts: 1 },
 }).single('file');
 

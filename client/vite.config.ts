@@ -33,7 +33,7 @@ export default defineConfig(({ mode }) => {
     cacheDir: operator ? 'node_modules/.vite-operator' : 'node_modules/.vite',
     // pdf.js is only reached through a lazily loaded page; prepare it at start-up instead of the
     // first time someone opens a preview, which would otherwise rebuild the cache mid-session.
-    optimizeDeps: { include: operator ? [] : ['pdfjs-dist'] },
+    optimizeDeps: { include: operator ? [] : ['pdfjs-dist/legacy/build/pdf.mjs'] },
     server: {
       port: operator ? 5174 : 5173,
       strictPort: true,

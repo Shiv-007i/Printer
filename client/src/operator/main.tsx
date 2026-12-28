@@ -16,7 +16,14 @@ function RequireOperator() {
   return user ? <Outlet /> : <Navigate to="/login" replace />;
 }
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
+// 'always': the site often runs on this laptop or its Wi-Fi with no internet. By default React Query
+// would hold every click and refresh back while the browser says it is offline.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: 1, networkMode: 'always' },
+    mutations: { networkMode: 'always' },
+  },
+});
 window.addEventListener('vite:preloadError', (event) => {
   if (reloadOnce()) event.preventDefault();
 });

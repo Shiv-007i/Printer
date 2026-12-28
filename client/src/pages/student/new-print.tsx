@@ -231,7 +231,7 @@ function Editor({ pdf, item, sizeBytes, items, isFull, onChange, onRemove, onAdd
         {pageCount} {pageCount === 1 ? 'page' : 'pages'} · {formatSize(sizeBytes)}
       </p>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[7.5rem_minmax(0,1fr)_20rem] lg:items-start lg:gap-8">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[7.5rem_minmax(0,1fr)_20rem] lg:items-start lg:gap-8">
         {/* Thumbnails: a row under the page on phones, a column on the left on wide screens. */}
         <nav
           aria-label="Pages"

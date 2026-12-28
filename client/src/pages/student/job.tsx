@@ -96,7 +96,7 @@ export function JobPage() {
               {plural(job.files.length, 'PDF', 'PDFs')}
             </p>
 
-            <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-12">
+            <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-12">
               <div className="mx-auto w-full max-w-md lg:sticky lg:top-4">
                 <PickupSlip
                   token={job.pickupToken}
@@ -106,7 +106,7 @@ export function JobPage() {
                 />
               </div>
 
-              <div className="grid gap-6">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
                 <LivePanel job={job} />
                 {job.status === 'READY' && (
                   <div className="rounded-xl border-2 border-primary bg-card p-5 sm:p-6">

@@ -28,7 +28,7 @@ export function OrderList({ items, currentId, price, isFull, onRemove, onAdded }
           · {plural(items.length, 'PDF', 'PDFs')}
         </span>
       </h2>
-      <ul className="mt-2 grid gap-1">
+      <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1">
         {items.map((item, index) => {
           const check = checkItem(item);
           const isCurrent = item.uploadId === currentId;
@@ -69,9 +69,7 @@ export function OrderList({ items, currentId, price, isFull, onRemove, onAdded }
                   </span>
                 </span>
                 {check.ok && itemPrice && (
-                  <span className="shrink-0 text-sm tabular-nums">
-                    {formatRupees(itemPrice.subtotalPaise)}
-                  </span>
+                  <span className="shrink-0 text-sm">{formatRupees(itemPrice.subtotalPaise)}</span>
                 )}
               </Link>
               <button

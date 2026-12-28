@@ -25,7 +25,7 @@ import { moveWorkOff } from '../printing/rescue.js';
  */
 export const operatorRouter = Router();
 
-operatorRouter.post('/auth/login', loginLimiter, async (req, res) => {
+operatorRouter.post('/auth/login', ...loginLimiter, async (req, res) => {
   const input = parseBody(loginSchema, req);
   const user = await prisma.user.findUnique({ where: { email: input.email } });
   const ok = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_HASH);

@@ -83,5 +83,11 @@ describe('login rate limit', () => {
       .send({ ...bad, password: PASSWORD });
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.code).toBe('TOO_MANY_ATTEMPTS');
+
+    // A classmate on the same Wi-Fi isn't locked out by it.
+    const classmate = await request(limited)
+      .post('/api/auth/login')
+      .send({ email: '22cs002@xyzcollege.edu.in', password: PASSWORD });
+    expect(classmate.status).toBe(200);
   });
 });

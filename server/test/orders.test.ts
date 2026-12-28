@@ -33,8 +33,8 @@ describe('POST /api/quotes', () => {
     // "First free printer" plus each of the three printers.
     expect(quote.options.map((o) => o.choice)).toEqual([
       'any',
-      'brother-hl-l2440dw',
       'hp-laser-108w',
+      'brother-hl-l2440dw',
       'canon-lbp6030w',
     ]);
   });

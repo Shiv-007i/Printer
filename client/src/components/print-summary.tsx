@@ -17,9 +17,7 @@ function SummaryText({ s }: { s: OrderSummary | null }) {
   }
   return (
     <div>
-      <p className="text-2xl font-extrabold tabular-nums">
-        {s.price ? formatRupees(s.price.amountPaise) : '…'}
-      </p>
+      <p className="text-2xl font-extrabold">{s.price ? formatRupees(s.price.amountPaise) : '…'}</p>
       <p className="text-sm text-muted-foreground">
         {s.files > 1 && `${plural(s.files, 'PDF', 'PDFs')} · `}
         {plural(s.pages, 'sheet', 'sheets')} in total
