@@ -88,3 +88,64 @@
     conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom /
       calc(var(--tooth) * 2) var(--tooth) repeat-x;
 }
+
+/* Titles: each word comes up from behind an edge (rise-text.tsx). */
+.rise {
+  display: inline-block;
+  overflow: clip;
+  vertical-align: bottom;
+  /* Room for tails such as g and p inside the edge, without moving the line. */
+  padding: 0.12em 0.05em 0.2em;
+  margin: -0.12em -0.05em -0.2em;
+}
+.rise > span {
+  display: inline-block;
+  animation: rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i) * 45ms);
+}
+@keyframes rise {
+  from {
+    transform: translateY(125%);
+  }
+}
+
+/* Lists that unroll once when they first appear, like paper from a slot. */
+.unroll > * {
+  animation: unroll 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(min(sibling-index(), 8) * 45ms);
+}
+@keyframes unroll {
+  from {
+    clip-path: inset(-8px -8px 100% -8px);
+    transform: translateY(-14px);
+  }
+  to {
+    clip-path: inset(-8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise > span,
+  .unroll > * {
+    animation: none;
+  }
+}
+
+/* Landing page: the ground changes with the story; on the dark grounds the ink turns white. */
+.landing {
+  background: var(--ground, var(--background));
+  color: var(--foreground);
+}
+.landing[data-dark] {
+  --background: transparent;
+  --accent: rgb(255 255 255 / 0.16);
+  --accent-foreground: #ffffff;
+  --foreground: #ffffff;
+  --muted-foreground: #f3e4ec;
+  --secondary: rgb(255 255 255 / 0.16);
+  --secondary-foreground: #ffffff;
+  --input: rgb(255 255 255 / 0.55);
+  --ring: #ffffff;
+}
+.landing :is(h2, p) {
+  transition: color 0.25s;
+}

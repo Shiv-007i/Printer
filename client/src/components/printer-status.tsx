@@ -62,7 +62,7 @@ export function PrinterStatus() {
         free.
       </p>
 
-      <ul className="mt-4 divide-y">
+      <ul className="unroll mt-4 divide-y">
         {printers.map((p) => (
           <PrinterRow key={p.name} printer={p} shopOpen={data.isOpen} />
         ))}

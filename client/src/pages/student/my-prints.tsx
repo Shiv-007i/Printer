@@ -4,6 +4,7 @@ import { ChevronRight, Printer } from 'lucide-react';
 import { Link } from 'react-router';
 import { getJobs } from '@/api/orders';
 import { PageShell } from '@/components/app-header';
+import { RiseText } from '@/components/rise-text';
 import { Button } from '@/components/ui/button';
 import { formatTime, ordinal, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -43,7 +44,9 @@ export function MyPrintsPage() {
     <PageShell>
       <main className="flex-1 pt-4 pb-16 lg:pt-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="text-4xl font-extrabold tracking-[-0.03em]">My prints</h1>
+          <h1 className="text-4xl font-extrabold tracking-[-0.03em]">
+            <RiseText>My prints</RiseText>
+          </h1>
           <Button asChild className="h-11 px-5">
             <Link to="/">New print</Link>
           </Button>
@@ -58,7 +61,7 @@ export function MyPrintsPage() {
             <p className="mt-1 text-muted-foreground">Upload a PDF to place your first order.</p>
           </div>
         ) : (
-          <ul className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+          <ul className="unroll mt-8 grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
             {jobs.map((job) => {
               const s = status(job);
               return (

@@ -101,3 +101,10 @@ The student asked for the shop-staff side now, as a separate website, in sync wi
 - **The college Wi-Fi blocks tunnels** (TLS resets to Cloudflare's tunnel service, ngrok, pinggy and Tailscale). There the script prints the same-Wi-Fi links (`http://<laptop IP>:8080` / `:8081`) and says to use another network for public links.
 - **Each visitor keeps their own login-attempt limit:** nginx takes the visitor's address from Cloudflare's `CF-Connecting-IP` (trusted only from Docker's networks) and passes it to the API, so everyone coming through the tunnel doesn't share one limit.
 - Cookies stay `COOKIE_SECURE=false` because the same containers also serve plain http on the local network. The public link is still HTTPS end to end between visitor and Cloudflare. A real deploy (Phase 7) uses HTTPS-only cookies.
+
+## Landing page upgrade
+
+- **One idea: a page goes through a 3D printer as you scroll**, in four parts (page, preview, printing, token). Asked for by the user, with Campus-Complain, 3D-Engine and the Awwwards winners as references. The method (a fixed picture behind an ordinary scrolling page) comes from 3D-Engine's guide; the rising titles and unrolling lists come from Campus-Complain. The code is our own: the engine's `stage.js` never shuts down, which a React app needs.
+- **New dependency: `three`** (README §3 didn't list it). It loads on demand, only for signed-out visitors on the landing page.
+- **Without WebGL** the page still works and shows the HTML pickup slip. With "reduce motion" the picture stands still and changes in steps.
+- The working screens (upload, preview, checkout, counter) keep their layout. Only titles and lists got a short entrance.

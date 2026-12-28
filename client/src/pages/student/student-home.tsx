@@ -3,6 +3,7 @@ import { ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router';
 import { PageShell } from '@/components/app-header';
 import { PrinterStatus } from '@/components/printer-status';
+import { RiseText } from '@/components/rise-text';
 import { Button } from '@/components/ui/button';
 import { UploadBox } from '@/components/upload-box';
 import { useBasket } from '@/lib/basket';
@@ -17,7 +18,9 @@ export function StudentHome({ user }: { user: PublicUser }) {
     <PageShell>
       <main className="grid flex-1 content-start gap-8 pt-4 pb-16 lg:grid-cols-[1.4fr_1fr] lg:gap-12 lg:pt-10">
         <div className="min-w-0">
-          <h1 className="text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl">Hi {firstName}</h1>
+          <h1 className="text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl">
+            <RiseText>{`Hi ${firstName}`}</RiseText>
+          </h1>
           <p className="mt-2 text-lg text-muted-foreground">
             {user.rollNumber} · What do you need printed?
           </p>
